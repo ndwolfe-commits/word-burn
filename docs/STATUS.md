@@ -3,7 +3,7 @@
 Read this first in a new session. It records what is built, what was decided and why, and what comes next.
 
 ## Live
-- Web game v22 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
+- Web game v23 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
 - 48 tests (`npm test`). A phone-like voice test lives outside the repo and should be rebuilt as a proper test.
 
 ## The words
@@ -65,6 +65,10 @@ Read this first in a new session. It records what is built, what was decided and
 - Problems: the spoken word was very quiet and robotic; "than" was always heard as "then" and "will" as "well", so right reads counted as misses (both pairs are in the engine's confusion GROUPS, never forgiven); one "to" timed at 1.4 s, cause unknown.
 - Changed in the next build: audio mode `.default` instead of `.measurement` (suspected cause of the quiet voice), and the best installed British voice (Premium or Enhanced if downloaded). Untested on a phone.
 - Decided (owner left it to Claude, 29 Nov 2026): hearing "then" for "than" or "well" for "will" (either way round) counts as a soft read (`SOUNDALIKE` in `engine.js`). Widened in v22 / build 7 to think/thank (seen in a record) and five pairs one short vowel apart (man/men, bad/bed, set/sat, and/end, went/want). Other confusion pairs stay strict; add a pair only when a real record shows the phone hearing one for the other.
+
+## Second round in the app (29 Nov 2026, build 7): much better
+- The owner said it was the best round so far. Remaining: the voice still sounds like a computer and is still too quiet at full volume; after a deliberate miss and a correct say-back, the next word was sometimes timed as slow when it was not (seen in earlier versions too). No record was pasted for that round, so the cause is not yet known.
+- Build 8: speech is now made into sound by the app, brought up to full scale with a gentle limiter, and played through the same audio engine as the microphone. The record now names the voice used (`app voice`), with its quality (standard, enhanced or premium). Untested on a phone.
 
 ## Agreed, not started
 1. The child picks the climber for the mountain.

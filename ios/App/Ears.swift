@@ -15,6 +15,11 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
     private var request: SFSpeechAudioBufferRecognitionRequest?   // read on the audio thread, so guarded by `lock`
     private var task: SFSpeechRecognitionTask?
     private var tapped = false
+    // Speech is made into sound here, turned up, and played through the same audio engine as the microphone,
+    // because the phone's own speaking was too quiet next to the microphone (29 Nov 2026).
+    private let player = AVAudioPlayerNode()
+    private let playFormat = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!
+    private var speakingID = 0
 
     override init() { super.init(); voice.delegate = self }
 
@@ -51,6 +56,8 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         try? session.setPreferredIOBufferDuration(0.01)
         try session.setActive(true)
         if !tapped {
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: playFormat)
             let input = engine.inputNode
             input.installTap(onBus: 0, bufferSize: 512, format: input.outputFormat(forBus: 0)) { [weak self] buffer, when in
                 self?.hear(buffer, when)
@@ -59,7 +66,10 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
             engine.prepare()
         }
         if !engine.isRunning { try engine.start() }
+        if let v = bestVoice { send("voice", "\"" + v.name.replacingOccurrences(of: "\"", with: "") + " (" + quality(v) + ")\"") }
     }
+
+    private func quality(_ v: AVSpeechSynthesisVoice) -> String { v.quality == .premium ? "premium" : v.quality == .enhanced ? "enhanced" : "standard" }
 
     /// Runs on the audio thread for every chunk of sound.
     private func hear(_ buffer: AVAudioPCMBuffer, _ when: AVAudioTime) {
@@ -119,7 +129,47 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         line.volume = 1
         line.rate = AVSpeechUtteranceDefaultSpeechRate * 0.85
         voice.stopSpeaking(at: .immediate)
-        voice.speak(line)
+        player.stop()
+        speakingID += 1
+        let id = speakingID
+        guard engine.isRunning else { voice.speak(line); return }
+        var parts: [AVAudioPCMBuffer] = []
+        voice.write(line) { [weak self] buffer in
+            guard let self, let pcm = buffer as? AVAudioPCMBuffer else { return }
+            if pcm.frameLength > 0 { if let f = self.toPlayFormat(pcm) { parts.append(f) }; return }
+            DispatchQueue.main.async { self.play(parts, id: id, fallback: line) }   // an empty buffer marks the end
+        }
+    }
+
+    // Join the pieces, bring the loudest point up to full scale, then lift the quieter parts with a gentle limiter.
+    private func play(_ parts: [AVAudioPCMBuffer], id: Int, fallback: AVSpeechUtterance) {
+        guard id == speakingID else { return }
+        let total = parts.reduce(0) { $0 + Int($1.frameLength) }
+        guard total > 0, let out = AVAudioPCMBuffer(pcmFormat: playFormat, frameCapacity: AVAudioFrameCount(total)), let dst = out.floatChannelData?[0]
+        else { voice.speak(fallback); return }
+        var n = 0, peak: Float = 0
+        for p in parts { if let src = p.floatChannelData?[0] { for k in 0..<Int(p.frameLength) { dst[n] = src[k]; peak = max(peak, abs(src[k])); n += 1 } } }
+        out.frameLength = AVAudioFrameCount(n)
+        let scale: Float = peak > 0.0001 ? 1 / peak : 1, drive: Float = 2.2, norm = tanhf(drive)
+        for k in 0..<n { dst[k] = tanhf(dst[k] * scale * drive) / norm * 0.97 }
+        player.scheduleBuffer(out, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            DispatchQueue.main.async { if let self, id == self.speakingID { self.send("said", "") } }
+        }
+        player.volume = 1
+        player.play()
+    }
+
+    private func toPlayFormat(_ pcm: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        if pcm.format == playFormat { return pcm }
+        guard let conv = AVAudioConverter(from: pcm.format, to: playFormat) else { return nil }
+        let cap = AVAudioFrameCount(Double(pcm.frameLength) * playFormat.sampleRate / pcm.format.sampleRate) + 64
+        guard let out = AVAudioPCMBuffer(pcmFormat: playFormat, frameCapacity: cap) else { return nil }
+        var given = false
+        conv.convert(to: out, error: nil) { _, status in
+            if given { status.pointee = .endOfStream; return nil }
+            given = true; status.pointee = .haveData; return pcm
+        }
+        return out
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
