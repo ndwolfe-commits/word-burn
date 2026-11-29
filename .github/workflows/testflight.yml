@@ -22,6 +22,12 @@ jobs:
             if [ -z "${!n}" ]; then echo "::error::The secret $n is missing. Add it in the repository's Settings, Secrets and variables, Actions."; exit 1; fi
           done
       - uses: actions/checkout@v4
+      - name: Use Xcode 26 or later (Apple refuses uploads built with anything older)
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -z "$X" ]; then echo "::error::No Xcode 26 on this build machine."; exit 1; fi
+          sudo xcode-select -s "$X" && xcodebuild -version
       - name: Run the tests
         run: npm test
       - name: Build the game and copy it into the app
