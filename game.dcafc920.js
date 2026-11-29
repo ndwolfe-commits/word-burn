@@ -1,10 +1,10 @@
 // Word Burn: the screen, the voice and the fireworks. The rules of the game live in engine.js.
-import { LISTS, SCHOOL, ALLKEYS, ROUND, fresh, matches, hears, learn, instantMs, pick, apply, newRound, counts, band, mergeState, cleanState } from "./engine.fc5de886.js";
-import { voiceStart } from "./hearing.fc5de886.js";
-import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.fc5de886.js";
+import { LISTS, SCHOOL, ALLKEYS, ROUND, fresh, matches, hears, learn, instantMs, pick, apply, newRound, counts, band, mergeState, cleanState } from "./engine.dcafc920.js";
+import { voiceStart } from "./hearing.dcafc920.js";
+import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.dcafc920.js";
 
-const BUILD = "fc5de886";
-const SHORT = "v22";
+const BUILD = "dcafc920";
+const SHORT = "v23";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -131,7 +131,8 @@ if (NATIVE) window.__ears = {
   levels(list) { for (const [v, wall] of list) { ears.lvl = v; if (v > ears.peak) ears.peak = v; if (ears.onLevel) ears.onLevel(v, wall - performance.timeOrigin); } },
   text(texts, final) { dbg(final ? "TEXT" : "text", texts); if (ears.onText) ears.onText(texts, !!final); },
   state(s) { dbg("app ears: " + s); ears.live = s === "on"; if (ears.opened) ears.opened(s); },
-  said() { if (ears.said) ears.said(); }
+  said() { if (ears.said) ears.said(); },
+  voice(name) { dbg("app voice", name); },
 };
 function startRec() {
   const rec = ears.rec = new SR(); rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
