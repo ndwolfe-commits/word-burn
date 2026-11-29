@@ -1,6 +1,6 @@
 // Word Burn mountain: where the path goes and how the mountain is drawn. No rules of the game live here:
 // it only turns a number of burned words into a place on the path.
-import { LISTS, ALLKEYS } from "./engine.9de7b77d.js";
+import { LISTS, ALLKEYS } from "./engine.6d8277e6.js";
 
 export const SUMMIT = ALLKEYS.length;                 // one step for every word
 // A camp where each set of words ends. The last set ends at the summit, so it has no camp of its own.
@@ -89,10 +89,10 @@ export function scene(T, at, gems = []) {
     const lit = at >= c.n ? " lit" : "";
     o.push(`<g class="camp${lit}" data-n="${c.n}"><polygon points="${r1(c.x - 20)},${r1(c.y - 14)} ${r1(c.x)},${r1(c.y - 46)} ${r1(c.x + 20)},${r1(c.y - 14)}" class="tent"/><polygon points="${r1(c.x - 5)},${r1(c.y - 14)} ${r1(c.x)},${r1(c.y - 30)} ${r1(c.x + 5)},${r1(c.y - 14)}" fill="#14233b"/>`
       + `<rect x="${r1(c.x + 24)}" y="${r1(c.y - 17)}" width="14" height="4" rx="2" fill="#5a4330"/><path class="flame" d="M${r1(c.x + 31)} ${r1(c.y - 36)} q9 12 0 19 q-9 -7 0 -19z"/>`
-      + pill(c.x, c.y - 70, c.name + " · " + c.n, "sign") + `</g>`);
+      + pill(c.x, c.y - 70, c.name, "sign") + `</g>`);
   }
   o.push(`<line x1="${r1(top.x + 20)}" y1="${r1(top.y - 2)}" x2="${r1(top.x + 20)}" y2="${r1(top.y - 62)}" stroke="#eef3ff" stroke-width="2.5" stroke-linecap="round"/><polygon points="${r1(top.x + 20)},${r1(top.y - 62)} ${r1(top.x + 46)},${r1(top.y - 53)} ${r1(top.x + 20)},${r1(top.y - 44)}" fill="#ff5a36"/>`);
-  o.push(pill(top.x, peak.y - 52, "Summit · " + summit, "sign top"));
+  o.push(pill(top.x, peak.y - 52, "Summit", "sign top"));
   o.push(`<g id="gems">${gemsMarkup(T, gems)}</g>`);
   o.push(`<g id="climber" transform="${climberAt(pts[at])}">${climber()}</g></svg>`);
   return o.join("");
