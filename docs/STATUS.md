@@ -54,12 +54,11 @@ Read this first in a new session. It records what is built, what was decided and
 - `ios/` is a thin shell: a web view showing the same game, with listening and speaking done natively (`ios/App/Ears.swift`). The page talks to it through `window.webkit.messageHandlers.ears` and `window.__ears`.
 - It compiles on GitHub's Macs (`.github/workflows/ios.yml`). It has never run on a phone.
 - Bundle ID agreed: `net.nathanwolfe.wordburn`.
-- The owner reported on 27 Nov 2026 (evening) that the Apple Developer membership is active. Not checked from here.
-- Ready and waiting, never yet run: `.github/workflows/testflight.yml` (tests, build, sign, upload to TestFlight; started from the Actions page or by pushing a tag starting `ios-`) and `scripts/asc.py` (registers the bundle ID, finds the team ID, checks the app exists). There is a stand-in app icon (the mountain).
-- Still needed from the owner, in this order:
-  1. An App Store Connect API key with the Admin role, added as three GitHub secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`. Never pasted into a chat.
-  2. After the first run has registered the bundle ID: create the app in App Store Connect (New App, iOS, bundle ID `net.nathanwolfe.wordburn`). Apple does not let a key do this. The name must be unique on the App Store, so "Word Burn" may need a longer form.
-- Then: run the workflow again, install from TestFlight, first real round.
+- First upload to TestFlight succeeded on 29 Nov 2026 (build 3, version 0.1), from `.github/workflows/testflight.yml`. Not yet installed or played on a phone.
+- To upload a new build: GitHub, Actions, TestFlight, Run workflow (or push a tag starting `ios-`). It runs the tests, builds with Xcode 26, signs and uploads.
+- Signing: each run makes a distribution certificate and App Store profile through the API (`scripts/signing.py`) and removes them at the end, so nothing is kept between runs. Automatic signing was tried first and needs a registered iPhone.
+- Apple key: the repository secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (team key, Admin), added by the owner on 29 Nov 2026.
+- Apple warns that from April 2027 uploads need Xcode 27; the workflow picks the newest Xcode 26 or later on the build machine, so it should move up by itself once GitHub has it.
 
 ## Agreed, not started
 1. The child picks the climber for the mountain.
