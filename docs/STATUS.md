@@ -60,6 +60,12 @@ Read this first in a new session. It records what is built, what was decided and
 - Apple key: the repository secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (team key, Admin), added by the owner on 29 Nov 2026.
 - Apple warns that from April 2027 uploads need Xcode 27; the workflow picks the newest Xcode 26 or later on the build machine, so it should move up by itself once GitHub has it.
 
+## First round in the iPhone app (29 Nov 2026, build 4)
+- Worked end to end: listening, timing, the say-back after a miss without a tap.
+- Problems: the spoken word was very quiet and robotic; "than" was always heard as "then" and "will" as "well", so right reads counted as misses (both pairs are in the engine's confusion GROUPS, never forgiven); one "to" timed at 1.4 s, cause unknown.
+- Changed in the next build: audio mode `.default` instead of `.measurement` (suspected cause of the quiet voice), and the best installed British voice (Premium or Enhanced if downloaded). Untested on a phone.
+- Open decision for the owner: whether the phone's than/then and will/well confusions should count as soft reads.
+
 ## Agreed, not started
 1. The child picks the climber for the mountain.
 2. Family sync: the Worker in `src/worker.js` is written and tested locally; it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub secrets.

@@ -46,7 +46,8 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
 
     private func start() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker])
+        // .default, not .measurement: measurement mode made the spoken word very quiet on a real iPhone (29 Nov 2026).
+        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
         try? session.setPreferredIOBufferDuration(0.01)
         try session.setActive(true)
         if !tapped {
@@ -106,9 +107,16 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         task = mine
     }
 
+    // The best British voice on this phone: a Premium or Enhanced one if it has been downloaded in Settings, else the standard one.
+    private lazy var bestVoice: AVSpeechSynthesisVoice? = {
+        let gb = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-GB" }
+        return gb.first { $0.quality == .premium } ?? gb.first { $0.quality == .enhanced } ?? AVSpeechSynthesisVoice(language: "en-GB")
+    }()
+
     private func say(_ text: String) {
         let line = AVSpeechUtterance(string: text)
-        line.voice = AVSpeechSynthesisVoice(language: "en-GB")
+        line.voice = bestVoice
+        line.volume = 1
         line.rate = AVSpeechUtteranceDefaultSpeechRate * 0.85
         voice.stopSpeaking(at: .immediate)
         voice.speak(line)
