@@ -51,7 +51,8 @@ test("the drawing has every stone, lights the ones climbed, and lights only the 
   assert.equal((svg.match(/class="camp lit"/g) || []).length, 2);
   assert.equal((svg.match(/class="camp"/g) || []).length, 4);
   assert.equal((svg.match(/class="gem"/g) || []).length, 3);
-  assert.ok(svg.includes("Summit · 707") && svg.includes("Camp 6 · 557"));
+  assert.ok(svg.includes(">Summit<") && svg.includes(">Camp 6<"));
+  assert.ok(!svg.includes("707") || !/>[^<]*707[^<]*</.test(svg), "no total shown to the child");
   assert.ok(!/NaN|undefined/.test(svg));
 });
 test("the small map counts down to the next camp, then to the top", () => {

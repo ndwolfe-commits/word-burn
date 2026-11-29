@@ -20,6 +20,7 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
     private let player = AVAudioPlayerNode()
     private let playFormat = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!
     private var speakingID = 0
+    private let effects = AVAudioPlayerNode()                      // sound effects, on their own player so they never cut the voice
 
     override init() { super.init(); voice.delegate = self }
 
@@ -29,6 +30,7 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         case "open": open()
         case "word": listen(for: body["key"] as? String ?? "")
         case "say": say(body["text"] as? String ?? "")
+        case "sfx": sfx(body["tones"] as? [[Double]] ?? [])
         case "close": close()
         default: break
         }
@@ -58,6 +60,8 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         if !tapped {
             engine.attach(player)
             engine.connect(player, to: engine.mainMixerNode, format: playFormat)
+            engine.attach(effects)
+            engine.connect(effects, to: engine.mainMixerNode, format: playFormat)
             let input = engine.inputNode
             input.installTap(onBus: 0, bufferSize: 512, format: input.outputFormat(forBus: 0)) { [weak self] buffer, when in
                 self?.hear(buffer, when)
@@ -157,6 +161,31 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         }
         player.volume = 1
         player.play()
+    }
+
+    // The game's little tunes: each tone is [frequency, start, length, loudness, shape] (shape 0 triangle, 1 sine), fading out.
+    private func sfx(_ tones: [[Double]]) {
+        guard engine.isRunning, !tones.isEmpty else { return }
+        let rate = playFormat.sampleRate
+        let seconds = tones.map { ($0.count > 2 ? $0[1] + $0[2] : 0) }.max() ?? 0
+        let frames = Int(seconds * rate) + 1
+        guard frames > 1, let buf = AVAudioPCMBuffer(pcmFormat: playFormat, frameCapacity: AVAudioFrameCount(frames)), let out = buf.floatChannelData?[0] else { return }
+        buf.frameLength = AVAudioFrameCount(frames)
+        for k in 0..<frames { out[k] = 0 }
+        for t in tones where t.count >= 5 {
+            let f = t[0], start = Int(t[1] * rate), n = Int(t[2] * rate), vol = Float(t[3]) * 3.5, sine = t[4] == 1
+            guard n > 0 else { continue }
+            for k in 0..<n where start + k < frames {
+                let ph = (Double(k) / rate * f).truncatingRemainder(dividingBy: 1)
+                let w = sine ? sin(2 * .pi * ph) : (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph)
+                let env = Float(pow(0.01, Double(k) / Double(n)))       // the same fade as the web version: to a hundredth over the tone
+                out[start + k] += Float(w) * vol * env
+            }
+        }
+        for k in 0..<frames { out[k] = tanhf(out[k]) }
+        effects.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
+        effects.volume = 1
+        if !effects.isPlaying { effects.play() }
     }
 
     private func toPlayFormat(_ pcm: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {

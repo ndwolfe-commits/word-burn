@@ -3,7 +3,7 @@
 Read this first in a new session. It records what is built, what was decided and why, and what comes next.
 
 ## Live
-- Web game v24 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
+- Web game v25 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
 - 48 tests (`npm test`). A phone-like voice test lives outside the repo and should be rebuilt as a proper test.
 
 ## The words
@@ -74,6 +74,10 @@ Read this first in a new session. It records what is built, what was decided and
 - Records from builds 4 and 7: the card straight after a miss and say-back is read about 0.15 to 0.5 s slower than usual (811, 874, 716, 756 ms against about 570; once 1055 ms, which counted as too slow). The timing itself checks out; this is the reader, the well-known slowing after an error.
 - The owner's call: start the next card later rather than allow it more time. After a miss there is now an extra second ("Next one…") before the next word; the instant limit is unchanged.
 - Also seen in build 7: with the audio mode changed to `.default`, sound levels are about 20 times higher (peaks 0.2 to 0.45, room about 0.002). Timing was unaffected.
+
+## Sarra's round and changes (v25 / build 10, 29 Nov 2026)
+- Sarra's round (build 9) was clean. Practice words (I'll, thanks) came back three times each, as the rules intend. The card after her miss was fast: the one-second pause looked right, one case only. The app voice was "Daniel (standard)": no Premium voice is installed on that phone.
+- Owner's and Sarra's asks, done: the player is no longer shown which words will come back (the "Coming back" and "To pick up" word lists are gone; the gems and their count stay); no totals for the child ("of 707", "of 507", "Summit · 707", "Camp 2 · 200" are gone; the totals are in Settings); sound effects now play in the iPhone app (the page's own sound engine was silent there, so the app plays them). Untested on a phone.
 
 ## Agreed, not started
 1. The child picks the climber for the mountain.

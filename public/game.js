@@ -4,7 +4,7 @@ import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v24";
+const SHORT = "v25";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -100,7 +100,12 @@ function fireworks(big) {
 
 /* ---------- sound ---------- */
 let actx = null;
-function tone(f, at, dur, vol, type) { if (!P.sound || !actx) return; try { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + at; o.type = type || "triangle"; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(vol || .1, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur); } catch (e) {} }
+// In the iPhone app the page's own sound engine is cut off by the app's microphone (no sounds were heard in a real round,
+// 29 Nov 2026), so there the app plays the effects. Tones asked for in one go are sent together.
+let toneBatch = null;
+function tone(f, at, dur, vol, type) {
+  if (NATIVE) { if (!P.sound) return; if (!toneBatch) { toneBatch = []; queueMicrotask(() => { tell({ cmd: "sfx", tones: toneBatch }); toneBatch = null; }); } toneBatch.push([f, at, dur, vol || .1, type === "sine" ? 1 : 0]); return; }
+  if (!P.sound || !actx) return; try { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + at; o.type = type || "triangle"; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(vol || .1, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur); } catch (e) {} }
 const sfx = { fast() { tone(700, 0, .08); tone(1050, .06, .1); tone(1400, .12, .16); tone(180, .1, .25, .12, "sine"); }, slow() { tone(520, 0, .1); tone(700, .08, .12); }, miss() { tone(300, 0, .16, .06, "sine"); }, done() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .1, .2)); } };
 
 /* ---------- saying a word aloud ---------- */
@@ -436,7 +441,6 @@ function endRound() {
       h("div", null, h("b", null, T0.burned.length), h("span", null, "new words burned")),
       h("div", null, h("b", null, T0.maxCombo), h("span", null, "best run")),
       h("div", null, h("b", null, T0.fastest ? secs(T0.fastest.rt) : "–"), h("span", null, T0.fastest ? "fastest: " + show(T0.fastest.key) : "fastest"))),
-    sideNow.length ? h("div", { class: "shelf", style: "justify-content:center" }, h("span", { class: "lab" }, "To pick up next climb"), sideNow.slice(0, 8).map(k => h("span", { class: "chip" }, show(k)))) : null,
     h("div", { class: "row" }, h("button", { class: "ghost", style: "width:auto;flex:none", onclick: home }, "Done"), h("button", { class: "play", style: "flex:1", onclick: startRound }, "Again")),
     h("div", { class: "muted small", id: "saved", style: "text-align:center;min-height:0" }));
   m.show(plan.start);
@@ -449,7 +453,8 @@ const TRAIL = trail();
 function stepsNow() { const c = counts(S); return Math.min(SUMMIT, c.burned + c.locked); }
 function sideWords() { return ALLKEYS.filter(k => band(S, k) === "side"); }
 function schoolNow() { const c = counts(S, SCHOOL); return c.burned + c.locked; }
-function numbersLine(steps) { return h("div", { class: "nums" }, h("span", null, "🔥 ", h("b", { id: "nsteps" }, steps), " of " + SUMMIT), h("span", { class: "sch" }, "School ", h("b", null, schoolNow()), " of " + SCHOOL.length)); }
+// No totals here: "of 707" was felt to be daunting for a child (29 Nov 2026). The totals are in Settings for grown-ups.
+function numbersLine(steps) { return h("div", { class: "nums" }, h("span", null, "🔥 ", h("b", { id: "nsteps" }, steps), " steps"), h("span", { class: "sch" }, "School words ", h("b", null, schoolNow()))); }
 function mountain(at, gemCount) {
   const box = h("div", { class: "mtn-scroll", id: "mtn" }), banner = h("div", { class: "mtn-banner", "aria-live": "polite" }), map = h("div", { class: "mtn-map", "aria-hidden": "true" });
   const wrap = h("div", { class: "mtn-wrap" }, box, map, banner);
@@ -517,8 +522,8 @@ function home() {
     m.wrap,
     side.length ? h("div", { class: "pickup" }, "💎 " + side.length + (side.length === 1 ? " word" : " words") + " to pick up on the next climb") : null,
     h("div", { class: "tiles" },
-      h("div", null, h("b", { id: "tally" }, at), h("span", null, at === 1 ? "step of " + SUMMIT : "steps of " + SUMMIT)),
-      h("div", { class: "sch" }, h("b", null, schoolNow()), h("span", null, "school sheet, of " + SCHOOL.length))),
+      h("div", null, h("b", { id: "tally" }, at), h("span", null, at === 1 ? "step climbed" : "steps climbed")),
+      h("div", { class: "sch" }, h("b", null, schoolNow()), h("span", null, "school words"))),
     h("button", { class: "play", id: "play", onclick: startRound }, "Play"),
     h("div", { class: "muted small", style: "text-align:center" }, streak + SHORT));
   m.show(at);
@@ -548,7 +553,8 @@ function playScreen() {
 }
 function drawTop() { const c = document.getElementById("count"); if (c) { const n = counts(S); c.textContent = "🔥 " + (n.burned + n.locked); } const k = document.getElementById("combo"); if (k) k.textContent = T && T.combo >= 2 ? "🔥".repeat(Math.min(5, T.combo)) + "  " + T.combo + " in a row" : ""; }
 function drawDots() { const d = document.getElementById("dots"); if (!d) return; T.outs.forEach((o, i) => { if (d.children[i]) d.children[i].className = o; }); }
-function drawShelf() { const s = document.getElementById("shelf"); if (!s) return; const side = ALLKEYS.filter(k => band(S, k) === "side" && R && k in R.last); s.textContent = ""; if (!side.length) return; s.append(h("span", { class: "lab" }, "Coming back"), ...side.slice(-6).map(k => h("span", { class: "chip" }, show(k)))); }
+// The player is not shown which words will come back (owner, 29 Nov 2026): they come back by themselves.
+function drawShelf() { const s = document.getElementById("shelf"); if (s) s.textContent = ""; }
 function setSay(cls, main, sub) { const s = document.getElementById("say"); if (!s) return; s.className = "say " + cls; s.textContent = main; if (sub) s.append(h("span", null, sub)); }
 function drawFoot(phase) {
   const f = document.getElementById("foot"); if (!f || !T) return; f.textContent = "";
@@ -589,7 +595,7 @@ function grownUps() {
     h("div", { class: "row spread" }, h("h1", null, "Settings"), h("button", { class: "icon", "aria-label": "Close", onclick: () => { closeSheet(); home(); } }, "✕")),
     h("h2", null, "Family"), familyBox(),
     me() ? h("h2", null, me().name + "’s progress") : null,
-    !me() ? null : (() => { const c = counts(S, SCHOOL); return h("p", { class: "small muted" }, "School sheet: " + (c.burned + c.locked) + " of " + SCHOOL.length + " words burned"); })(),
+    !me() ? null : (() => { const c = counts(S, SCHOOL); return h("p", { class: "small muted" }, "Mountain: " + stepsNow() + " of " + SUMMIT + " steps. School sheet: " + (c.burned + c.locked) + " of " + SCHOOL.length + " words burned."); })(),
     !me() ? null : LISTS.map(l => { const c = counts(S, l.words), n = l.words.length; return h("div", null, h("div", { class: "row spread small" }, h("span", null, l.name), h("span", { class: "muted" }, (c.burned + c.locked) + " of " + n + (c.side ? ", " + c.side + " coming back" : ""))), h("div", { class: "bar" }, ["locked", "burned", "side"].map(b => c[b] ? h("i", { class: b, style: "width:" + (100 * c[b] / n) + "%" }) : null))); }),
     side.length ? [h("h2", null, "Coming back (" + side.length + ")"), h("p", { class: "small" }, side.map(show).join(", "))] : null,
     S.log.length ? [h("h2", null, "Recent misses and what the phone heard"), h("p", { class: "small" }, S.log.slice(-10).reverse().map(r => show(r.k) + " → “" + r.heard + "”").join(", "))] : null,
