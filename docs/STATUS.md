@@ -23,7 +23,7 @@ Read this first in a new session. It records what is built, what was decided and
 - The first screen. One step for every burned word, 707 to the summit; a camp where each set ends (100, 200, 300, 400, 500, 557). It reads the engine's counts and changes no rule.
 - After a round the climber walks from where he was to where he is, lighting stones and stopping to cheer at a camp. He never walks down: if words were forgotten he simply stands lower next time.
 - Words in practice show as gems on the stones ahead ("words to pick up"); ones burned in the round are collected as he passes.
-- Two numbers: steps of 707, and the school sheet of 507. The small map in the corner fills up the whole mountain and counts down the steps to the next camp (added in v16: a round was too small to see on the map alone).
+- Two numbers: steps climbed and school words burned, without totals since v25 (the totals are in Settings). The small map in the corner fills up the whole mountain and counts down the steps to the next camp (added in v16: a round was too small to see on the map alone).
 - `public/mountain.js` holds the path, camps and drawing; `game.js` puts it on screen. The climber is a stand-in drawn by one function, `climber()`: the child chooses the real one.
 - Checked in a phone-sized Chrome on a computer (new player, part way, summit, small screen, a tapped round crossing a camp). Not yet seen on a real iPhone, and the walk has not been seen after a voice round.
 
