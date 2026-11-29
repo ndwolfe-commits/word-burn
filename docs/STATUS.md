@@ -3,7 +3,7 @@
 Read this first in a new session. It records what is built, what was decided and why, and what comes next.
 
 ## Live
-- Web game v23 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
+- Web game v24 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
 - 48 tests (`npm test`). A phone-like voice test lives outside the repo and should be rebuilt as a proper test.
 
 ## The words
@@ -69,6 +69,11 @@ Read this first in a new session. It records what is built, what was decided and
 ## Second round in the app (29 Nov 2026, build 7): much better
 - The owner said it was the best round so far. Remaining: the voice still sounds like a computer and is still too quiet at full volume; after a deliberate miss and a correct say-back, the next word was sometimes timed as slow when it was not (seen in earlier versions too). No record was pasted for that round, so the cause is not yet known.
 - Build 8: speech is now made into sound by the app, brought up to full scale with a gentle limiter, and played through the same audio engine as the microphone. The record now names the voice used (`app voice`), with its quality (standard, enhanced or premium). Untested on a phone.
+
+## Slow after a miss (v24 / build 9)
+- Records from builds 4 and 7: the card straight after a miss and say-back is read about 0.15 to 0.5 s slower than usual (811, 874, 716, 756 ms against about 570; once 1055 ms, which counted as too slow). The timing itself checks out; this is the reader, the well-known slowing after an error.
+- The owner's call: start the next card later rather than allow it more time. After a miss there is now an extra second ("Next one…") before the next word; the instant limit is unchanged.
+- Also seen in build 7: with the audio mode changed to `.default`, sound levels are about 20 times higher (peaks 0.2 to 0.45, room about 0.002). Timing was unaffected.
 
 ## Agreed, not started
 1. The child picks the climber for the mountain.

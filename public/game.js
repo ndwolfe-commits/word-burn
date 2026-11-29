@@ -4,7 +4,7 @@ import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v23";
+const SHORT = "v24";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -410,6 +410,9 @@ async function settle(card, out, rt, heard, soft) {
     }
     if (!R || T.stop) return;
     wordEl.className = "drop"; await wait(450); drawShelf(); await wait(200);
+    // A breath before the next word. Straight after a miss and the say-back, readers were a quarter to half a second slower on
+    // the next card (once enough to count an easy word as too slow). A longer pause lets them reset; the timing stays as strict.
+    setSay("", "Next one…"); await wait(1000);
   }
 }
 function endRound() {
