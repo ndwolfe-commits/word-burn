@@ -152,7 +152,9 @@ test("a near miss by the phone gets the benefit of the doubt, but a different wo
   const S = fresh();
   assert.equal(hears(S, "Said", "said"), "exact");
   assert.equal(hears(S, "Wabbit", "rabbit"), "close"); assert.equal(hears(S, "fwend", "friend"), "close"); assert.equal(hears(S, "Togever", "together"), "close");
-  assert.equal(hears(S, "than", "then"), "", "then/than is a real confusion"); assert.equal(hears(S, "saw", "was"), ""); assert.equal(hears(S, "though", "through"), "");
+  assert.equal(hears(S, "than", "then"), "close", "the phone cannot tell then/than apart: soft, not a miss"); assert.equal(hears(S, "Then", "than"), "close");
+  assert.equal(hears(S, "Well", "will"), "close"); assert.equal(hears(S, "will", "well"), "close"); assert.equal(hears(S, "them", "than"), "", "them sounds different");
+  assert.equal(hears(S, "saw", "was"), ""); assert.equal(hears(S, "though", "through"), "");
   assert.equal(hears(S, "tie", "the"), "", "no slack on the very short words"); assert.equal(hears(S, "banana", "said"), "");
 });
 test("a reader's own way of saying a word is learned from saying it back twice, and travels between phones", () => {

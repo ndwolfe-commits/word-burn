@@ -29,10 +29,15 @@ export function matches(heard, key) {
 const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const q = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } } return d[b.length]; };
 const slack = n => (n <= 3 ? 0 : n <= 5 ? 1 : n <= 8 ? 2 : 3);       // letters that may differ; none for the very short words, where one letter makes another word
 const other = (t, key) => t !== key && RANK_LOW.has(t);              // the heard word is a different word from the list: a real confusion, never forgiven
+// Pairs the phone's dictation cannot tell apart when a word is said on its own (seen on a real iPhone: "than" always came back as
+// "then", "will" as "well"). Hearing the partner is not proof of a mix-up, so it counts as "close": the read stands, but the word
+// comes back the next day and is not locked until the phone hears it exactly. Pairs that sound different (was/saw) stay strict.
+const SOUNDALIKE = new Map(["than then", "will well"].flatMap(p => { const [a, b] = p.split(" "); return [[a, b], [b, a]]; }));
 // How a heard text names the word shown: "exact", "own" (this reader's learned way of saying it), "close" (benefit of the doubt), or "".
 export function hears(S, heard, key) {
   if (matches(heard, key)) return "exact";
   const k = tokens(key).join(""), mine = (S && S.al && S.al[key]) || {};
+  if (SOUNDALIKE.has(k) && tokens(heard).includes(SOUNDALIKE.get(k))) return "close";
   for (const t of tokens(heard)) { if (other(t, k)) continue; if ((mine[t] | 0) >= 2) return "own"; }
   for (const t of tokens(heard)) { if (other(t, k)) continue; if (slack(k.length) && lev(t, k) <= slack(k.length)) return "close"; }
   return "";
