@@ -54,7 +54,7 @@ Read this first in a new session. It records what is built, what was decided and
 - `ios/` is a thin shell: a web view showing the same game, with listening and speaking done natively (`ios/App/Ears.swift`). The page talks to it through `window.webkit.messageHandlers.ears` and `window.__ears`.
 - It compiles on GitHub's Macs (`.github/workflows/ios.yml`). It has never run on a phone.
 - Bundle ID agreed: `net.nathanwolfe.wordburn`.
-- First upload to TestFlight succeeded on 29 Nov 2026 (build 3, version 0.1), from `.github/workflows/testflight.yml`. Not yet installed or played on a phone.
+- First upload to TestFlight succeeded on 29 Nov 2026 (build 4, version 0.1; App Store Connect name "WordBurn", Apple ID 6840564979), from `.github/workflows/testflight.yml`. Not yet installed or played on a phone.
 - To upload a new build: GitHub, Actions, TestFlight, Run workflow (or push a tag starting `ios-`). It runs the tests, builds with Xcode 26, signs and uploads.
 - Signing: each run makes a distribution certificate and App Store profile through the API (`scripts/signing.py`) and removes them at the end, so nothing is kept between runs. Automatic signing was tried first and needs a registered iPhone.
 - Apple key: the repository secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (team key, Admin), added by the owner on 29 Nov 2026.
