@@ -3,7 +3,7 @@
 Read this first in a new session. It records what is built, what was decided and why, and what comes next.
 
 ## Live
-- Web game v21 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
+- Web game v22 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
 - 48 tests (`npm test`). A phone-like voice test lives outside the repo and should be rebuilt as a proper test.
 
 ## The words
@@ -64,7 +64,7 @@ Read this first in a new session. It records what is built, what was decided and
 - Worked end to end: listening, timing, the say-back after a miss without a tap.
 - Problems: the spoken word was very quiet and robotic; "than" was always heard as "then" and "will" as "well", so right reads counted as misses (both pairs are in the engine's confusion GROUPS, never forgiven); one "to" timed at 1.4 s, cause unknown.
 - Changed in the next build: audio mode `.default` instead of `.measurement` (suspected cause of the quiet voice), and the best installed British voice (Premium or Enhanced if downloaded). Untested on a phone.
-- Decided (owner left it to Claude, 29 Nov 2026): hearing "then" for "than" or "well" for "will" (either way round) counts as a soft read (`SOUNDALIKE` in `engine.js`). Other confusion pairs stay strict. Web v21 and the next app build.
+- Decided (owner left it to Claude, 29 Nov 2026): hearing "then" for "than" or "well" for "will" (either way round) counts as a soft read (`SOUNDALIKE` in `engine.js`). Widened in v22 / build 7 to think/thank (seen in a record) and five pairs one short vowel apart (man/men, bad/bed, set/sat, and/end, went/want). Other confusion pairs stay strict; add a pair only when a real record shows the phone hearing one for the other.
 
 ## Agreed, not started
 1. The child picks the climber for the mountain.

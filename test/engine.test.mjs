@@ -153,6 +153,7 @@ test("a near miss by the phone gets the benefit of the doubt, but a different wo
   assert.equal(hears(S, "Said", "said"), "exact");
   assert.equal(hears(S, "Wabbit", "rabbit"), "close"); assert.equal(hears(S, "fwend", "friend"), "close"); assert.equal(hears(S, "Togever", "together"), "close");
   assert.equal(hears(S, "than", "then"), "close", "the phone cannot tell then/than apart: soft, not a miss"); assert.equal(hears(S, "Then", "than"), "close");
+  assert.equal(hears(S, "Thank", "think"), "close"); assert.equal(hears(S, "men", "man"), "close"); assert.equal(hears(S, "has", "his"), "", "his/has sound different");
   assert.equal(hears(S, "Well", "will"), "close"); assert.equal(hears(S, "will", "well"), "close"); assert.equal(hears(S, "them", "than"), "", "them sounds different");
   assert.equal(hears(S, "saw", "was"), ""); assert.equal(hears(S, "though", "through"), "");
   assert.equal(hears(S, "tie", "the"), "", "no slack on the very short words"); assert.equal(hears(S, "banana", "said"), "");
