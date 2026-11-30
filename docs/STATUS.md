@@ -93,3 +93,7 @@ Read this first in a new session. It records what is built, what was decided and
 ## Rules
 - No names, school names or other personal details of any child in this repository. It is public.
 - The owner is not a software engineer: plain words, click-by-click steps, say what was and was not tested.
+
+## Simulation (30 Nov 2026)
+
+`sim/` compares Word Burn's scheduler with the published flashcard methods on simulated readers. First run: the ranking turns on how fast a child retrieves a newly learned word, which is not yet measured. See `sim/README.md`. Next step: fit the reader model to real game records.

@@ -1,0 +1,170 @@
+{
+ "children": 16,
+ "weeks": 8,
+ "minutes": 10,
+ "hoursOfPractice": 6.666666666666667,
+ "gains": {
+  "Published values": {
+   "Word Burn": {
+    "instant": 4.2,
+    "instantSd": 0.5,
+    "right": 64.4
+   },
+   "Word Burn, no speed rule": {
+    "instant": 3.6,
+    "instantSd": 0.6,
+    "right": 98.1
+   },
+   "Strategic incremental rehearsal": {
+    "instant": 0.2,
+    "instantSd": 0.1,
+    "right": 64.5
+   },
+   "Incremental rehearsal": {
+    "instant": 0.2,
+    "instantSd": 0.1,
+    "right": 29.1
+   },
+   "Traditional drill": {
+    "instant": 0.3,
+    "instantSd": 0.1,
+    "right": 110.4
+   }
+  },
+  "Forgets faster": {
+   "Word Burn": {
+    "instant": 0.7,
+    "instantSd": 0.2,
+    "right": 16.7
+   },
+   "Word Burn, no speed rule": {
+    "instant": 0.5,
+    "instantSd": 0.2,
+    "right": 34.6
+   },
+   "Strategic incremental rehearsal": {
+    "instant": 0,
+    "instantSd": 0,
+    "right": 14.8
+   },
+   "Incremental rehearsal": {
+    "instant": 0.1,
+    "instantSd": 0,
+    "right": 8.7
+   },
+   "Traditional drill": {
+    "instant": 0,
+    "instantSd": 0,
+    "right": 26.5
+   }
+  },
+  "Forgets more overnight": {
+   "Word Burn": {
+    "instant": 2.4,
+    "instantSd": 0.4,
+    "right": 44.5
+   },
+   "Word Burn, no speed rule": {
+    "instant": 2,
+    "instantSd": 0.4,
+    "right": 75.2
+   },
+   "Strategic incremental rehearsal": {
+    "instant": 0.1,
+    "instantSd": 0,
+    "right": 44.8
+   },
+   "Incremental rehearsal": {
+    "instant": 0.1,
+    "instantSd": 0.1,
+    "right": 19.3
+   },
+   "Traditional drill": {
+    "instant": 0.2,
+    "instantSd": 0,
+    "right": 81.5
+   }
+  },
+  "No benefit from spacing": {
+   "Word Burn": {
+    "instant": 40.1,
+    "instantSd": 5.6,
+    "right": 132.2
+   },
+   "Word Burn, no speed rule": {
+    "instant": 27.5,
+    "instantSd": 7.1,
+    "right": 139.3
+   },
+   "Strategic incremental rehearsal": {
+    "instant": 26.7,
+    "instantSd": 2.8,
+    "right": 223.1
+   },
+   "Incremental rehearsal": {
+    "instant": 92.9,
+    "instantSd": 4.8,
+    "right": 129.8
+   },
+   "Traditional drill": {
+    "instant": 2,
+    "instantSd": 0.4,
+    "right": 135.5
+   }
+  },
+  "Quicker reads (speed scale 0.5)": {
+   "Word Burn": {
+    "instant": 110.6,
+    "instantSd": 6.3,
+    "right": 134
+   },
+   "Word Burn, no speed rule": {
+    "instant": 116.4,
+    "instantSd": 4.2,
+    "right": 143.3
+   },
+   "Strategic incremental rehearsal": {
+    "instant": 19.1,
+    "instantSd": 1.3,
+    "right": 75.3
+   },
+   "Incremental rehearsal": {
+    "instant": 14.9,
+    "instantSd": 0.9,
+    "right": 37
+   },
+   "Traditional drill": {
+    "instant": 25.4,
+    "instantSd": 4.7,
+    "right": 106.9
+   }
+  },
+  "Quicker reads, forgets faster": {
+   "Word Burn": {
+    "instant": 30.2,
+    "instantSd": 2.9,
+    "right": 42.7
+   },
+   "Word Burn, no speed rule": {
+    "instant": 32,
+    "instantSd": 3.6,
+    "right": 48.9
+   },
+   "Strategic incremental rehearsal": {
+    "instant": 2.9,
+    "instantSd": 0.3,
+    "right": 14.7
+   },
+   "Incremental rehearsal": {
+    "instant": 3,
+    "instantSd": 0.6,
+    "right": 9.8
+   },
+   "Traditional drill": {
+    "instant": 4.6,
+    "instantSd": 0.6,
+    "right": 25
+   }
+  }
+ }
+}
