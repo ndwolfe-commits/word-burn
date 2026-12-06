@@ -1,10 +1,11 @@
-# Where Word Burn stands (27 Nov 2026)
+# Where Word Burn stands (6 Dec 2026)
 
 Read this first in a new session. It records what is built, what was decided and why, and what comes next.
 
 ## Live
-- Web game v25 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README).
-- 48 tests (`npm test`). A phone-like voice test lives outside the repo and should be rebuilt as a proper test.
+- iPhone app: build 10 (game v25) submitted to Apple's TestFlight beta review on 6 Dec 2026. Build 11 (game v26, below) uploaded the same evening for the internal Family group; not yet played on a phone.
+- Web game v25 at https://ndwolfe-commits.github.io/word-burn/ (branch `gh-pages`, built from `main` by `scripts/build.mjs`; publish steps are in the README). v26 is not published to the web yet.
+- 52 tests (`npm test`). A phone-like voice test lives outside the repo and should be rebuilt as a proper test.
 
 ## The words
 - `scripts/make-words.py` builds `public/words.js` from `data/school-lists.json` (the school's sheet: Letters and Sounds high-frequency words plus the national curriculum spelling lists) and the 200 commonest English words the sheet leaves out.
@@ -108,12 +109,32 @@ What slipped through:
 - A lower guess from the phone rescuing a wrong top guess (the app sends the top three).
 - Leftover speech scored as an impossible 0.19 s read.
 
-Next build (one TestFlight build, then beta review):
-1. Hearing: only the phone's top guess can pass a word (a lower guess at most makes it come back); a wrong word then the right one counts as right but slow; time runs to the start of the right word; under 0.3 s is noise. The right word said twice is fine.
-2. Cycling: a first-sight instant read is trusted with one check only for about the first 150 words on the list. Every other word needs instant reads the next day, after 3 days and after a week before it counts as known. Self-corrected, sounded-out or "close" reads count as slow.
-3. Voice: all words and spoken lines pre-recorded once with ElevenLabs and built into the app. The account holder puts the key in GitHub secrets.
-4. Apple custom vocabulary for the word list.
-5. Family sync (one family code per phone), so a player is the same on any phone.
-6. Submit for TestFlight beta review; share the public link with family.
+Next build (one TestFlight build, then beta review). The owner changed the order on 6 Dec 2026: submit build 10 for beta review first, then build these, ElevenLabs last.
+1. Hearing: only the phone's top guess can pass a word (a lower guess at most makes it come back); a wrong word then the right one counts as right but slow; time runs to the start of the right word; under 0.3 s is noise. The right word said twice is fine. **Done in v26 / build 11.**
+2. Cycling: a first-sight instant read is trusted with one check only for about the first 150 words on the list. Every other word needs instant reads the next day, after 3 days and after a week before it counts as known. Self-corrected, sounded-out or "close" reads count as slow. Days are days the game is played, not calendar days (owner, 6 Dec). **Done in v26 / build 11.**
+3. Voice: all words pre-recorded once with ElevenLabs and built into the app. **Built; waiting on the key.** The account holder puts the key in GitHub secrets as `ELEVENLABS_API_KEY`, then Actions, Voice, Run workflow records the words and commits them; the next TestFlight build speaks with them.
+4. Apple custom vocabulary for the word list. **Done in v26 / build 11** (compiles; untested on a phone).
+5. Family sync (one family code per phone), so a player is the same on any phone. **App side done; waiting on Cloudflare.** Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub secrets; then the address goes in `data/store-url.txt`.
+6. Submit for TestFlight beta review; share the public link with family. **Build 10 submitted 6 Dec 2026** (Waiting for review). Public link: https://testflight.apple.com/join/RAgQGfrs (group "Friends", limit 10; works once approved). Tooling: `scripts/beta.py` and the "TestFlight outside testers" workflow (status, setup, info, submit, link), copied from Senet; test information in `docs/beta-info.json`.
+
+## What v26 / build 11 changed (6 Dec 2026), all tested by `npm test` only, not on a phone
+
+Hearing (`judge` in `engine.js`, `listen` in `game.js`, `Ears.swift`):
+- The top guess must name the word, and be the word alone (said twice is fine; "um", "er" ignored). A lower guess naming it, anything else in the top guess, or a merely "close" hearing: right but slow, so the word comes back.
+- The app now asks the recogniser to finish as soon as the word is heard (`settle`), and judges its final guess. If the final guess takes the word back, it is a miss.
+- The app sends the top guess word by word with when each word began (Apple's segment timings). The read is timed to the start of the right word if that is later than the first sound: sounding out and false starts now count as slow. If the phone gives no timings, timing is as before.
+- No voice start counts in the first 0.3 s after the word appears (live and looking back).
+- A "close" read no longer teaches the game the reader's own way of saying a word; only the say-back after a miss does.
+
+Cycling (`grade`, `playDay` in `engine.js`):
+- Trusted on first sight (one check a week later): only the commonest 150 words (`TRUST`). Any other word read instantly on first sight is burned, then must be instant again after 1, 3 and 7 play days. "Known" (locked) now means stage 5 or more.
+- `S.pd` counts play days; it moves on once per calendar day a round is started. Saved progress from before is converted once: each due date becomes that many play days from now.
+- A simulated reader now burns about 94 words in 12 rounds rather than 100+: more checks, fewer new words. Intended.
+
+Vocabulary: when listening opens, the page sends the whole word list; the app makes it into an on-phone custom language model (iOS 17 `SFCustomLanguageModelData`), used for every word once ready. The record shows "vocab ready" or "vocab failed: …". If it fails, listening works as before.
+
+Family sync plumbing: the store answers the app's page (CORS). The app and the GitHub Pages copy use the address in `data/store-url.txt` (empty: Settings says sync is not switched on). The CI deploy step prints the address after the first Cloudflare deploy.
+
+Voice plumbing: `scripts/voice.mjs` and the Voice workflow record every word (voice "George", British, `eleven_multilingual_v2`; another voice ID can be given when running it) into `ios/voice/` with `voice.json`; `Ears.swift` plays a recorded word if there is one, else the phone's voice. Only the words are spoken: the game speaks no other lines.
 
 Held back: a children's recogniser (KeenASR, price not public) unless 1 to 4 still leave misses.
