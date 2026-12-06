@@ -1,7 +1,8 @@
 // The app's ears and voice. One microphone channel feeds two things at once:
 //  - sound levels every hundredth of a second, each with the time it was heard, so the game can time the start of speech;
 //  - Apple's on-phone speech recogniser, started afresh for each word and told which word to expect.
-// The game (the web page) asks with messages {cmd: "open" | "word" | "say" | "close"} and is answered through window.__ears.
+// The game (the web page) asks with messages {cmd: "open" | "vocab" | "word" | "settle" | "say" | "sfx" | "close"} and is answered
+// through window.__ears.
 import AVFoundation
 import Speech
 import WebKit
@@ -14,6 +15,9 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
     private let lock = NSLock()
     private var request: SFSpeechAudioBufferRecognitionRequest?   // read on the audio thread, so guarded by `lock`
     private var task: SFSpeechRecognitionTask?
+    private var requestStart: Double = 0                            // clock time (s) of the first sound given to `request`, guarded by `lock`
+    private var vocab: SFSpeechLanguageModel.Configuration?          // the game's whole word list, made into a language model once
+    private var vocabBusy = false
     private var tapped = false
     // Speech is made into sound here, turned up, and played through the same audio engine as the microphone,
     // because the phone's own speaking was too quiet next to the microphone (29 Nov 2026).
@@ -29,6 +33,8 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         switch cmd {
         case "open": open()
         case "word": listen(for: body["key"] as? String ?? "")
+        case "settle": settle()
+        case "vocab": prepareVocab(body["words"] as? [String] ?? [])
         case "say": say(body["text"] as? String ?? "")
         case "sfx": sfx(body["tones"] as? [[Double]] ?? [])
         case "close": close()
@@ -77,13 +83,13 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
 
     /// Runs on the audio thread for every chunk of sound.
     private func hear(_ buffer: AVAudioPCMBuffer, _ when: AVAudioTime) {
-        lock.lock(); let current = request; lock.unlock()
-        current?.append(buffer)
-        guard let samples = buffer.floatChannelData?[0] else { return }
         let count = Int(buffer.frameLength), rate = buffer.format.sampleRate, step = max(1, Int(rate / 100))
         // Chunks can arrive late and in bursts, so each level carries the clock time at which it was heard.
         let clockNow = Date().timeIntervalSince1970, hostNow = AVAudioTime.seconds(forHostTime: mach_absolute_time())
         let began = when.isHostTimeValid ? clockNow - hostNow + AVAudioTime.seconds(forHostTime: when.hostTime) : clockNow - Double(count) / rate
+        lock.lock(); let current = request; if current != nil && requestStart == 0 { requestStart = began }; lock.unlock()
+        current?.append(buffer)
+        guard let samples = buffer.floatChannelData?[0] else { return }
         var levels: [String] = []
         var i = 0
         while i < count {
@@ -104,21 +110,61 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         fresh.shouldReportPartialResults = true
         fresh.addsPunctuation = false
         if !key.isEmpty { fresh.contextualStrings = [key] }
-        if recognizer.supportsOnDeviceRecognition { fresh.requiresOnDeviceRecognition = true }   // the sound never leaves the phone
-        lock.lock(); let old = request; request = fresh; lock.unlock()
+        if recognizer.supportsOnDeviceRecognition {
+            fresh.requiresOnDeviceRecognition = true                    // the sound never leaves the phone
+            if let vocab { fresh.customizedLanguageModel = vocab }      // and the recogniser leans towards the game's own words
+        }
+        lock.lock(); let old = request; request = fresh; requestStart = 0; lock.unlock()
         old?.endAudio()
         var mine: SFSpeechRecognitionTask?
         mine = recognizer.recognitionTask(with: fresh) { [weak self] result, _ in
             guard let self, let result else { return }
             let texts = result.transcriptions.prefix(3).map { $0.formattedString }
-            guard let data = try? JSONSerialization.data(withJSONObject: Array(texts)), let json = String(data: data, encoding: .utf8) else { return }
+            // The top guess word by word, with when each word began, so the game can time the right word rather than the first sound.
+            self.lock.lock(); let start = self.requestStart; self.lock.unlock()
+            let segs: [[Any]] = result.bestTranscription.segments.compactMap { seg in
+                guard start > 0, seg.duration > 0 else { return nil }
+                return [seg.substring, (start + seg.timestamp) * 1000, seg.duration * 1000]
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: Array(texts)), let json = String(data: data, encoding: .utf8),
+                  let segData = try? JSONSerialization.data(withJSONObject: segs), let segJson = String(data: segData, encoding: .utf8) else { return }
             let final = result.isFinal
             DispatchQueue.main.async {
                 guard self.task === mine else { return }                 // a late answer about an earlier word is dropped
-                self.send("text", json + "," + (final ? "true" : "false"))
+                self.send("text", json + "," + (final ? "true" : "false") + "," + segJson)
             }
         }
         task = mine
+    }
+
+    /// The game has heard its word: stop feeding this request so the recogniser gives its final guess, with word timings, now.
+    private func settle() {
+        lock.lock(); let current = request; request = nil; lock.unlock()
+        current?.endAudio()
+    }
+
+    /// Make the game's word list into a custom language model on the phone (iOS 17 and later), once per launch. Until it is ready,
+    /// and if anything about it fails, listening works as before with just the expected word as a hint.
+    private func prepareVocab(_ words: [String]) {
+        guard vocab == nil, !vocabBusy, !words.isEmpty, recognizer?.supportsOnDeviceRecognition == true else { return }
+        vocabBusy = true
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wordburn-vocab", isDirectory: true)
+        let asset = dir.appendingPathComponent("words.bin"), model = dir.appendingPathComponent("model")
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                try? FileManager.default.removeItem(at: dir)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                var data = SFCustomLanguageModelData(locale: Locale(identifier: "en-GB"), identifier: "net.nathanwolfe.wordburn", version: "1")
+                for w in words { data.insert(phraseCount: SFCustomLanguageModelData.PhraseCount(phrase: w, count: 100)) }
+                try await data.export(to: asset)
+                let config = SFSpeechLanguageModel.Configuration(languageModel: model)
+                try await SFSpeechLanguageModel.prepareCustomLanguageModel(for: asset, clientIdentifier: "net.nathanwolfe.wordburn", configuration: config)
+                await MainActor.run { self?.vocab = config; self?.vocabBusy = false; self?.send("state", "\"vocab ready\"") }
+            } catch {
+                let why = String(describing: error).replacingOccurrences(of: "\"", with: "'").prefix(120)
+                await MainActor.run { self?.vocabBusy = false; self?.send("state", "\"vocab failed: \(why)\"") }
+            }
+        }
     }
 
     // The best British voice on this phone: a Premium or Enhanced one if it has been downloaded in Settings, else the standard one.
@@ -207,7 +253,7 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
 
     private func close() {
         task?.cancel(); task = nil
-        lock.lock(); let old = request; request = nil; lock.unlock()
+        lock.lock(); let old = request; request = nil; requestStart = 0; lock.unlock()
         old?.endAudio()
         engine.pause()
     }

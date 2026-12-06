@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALLKEYS, RANK, fresh, grade, pick, apply, newRound, matches, instantMs, counts, IV, ROUND, mergeState, cleanState, mood, alike, hears, learn } from "../public/engine.js";
+import { ALLKEYS, RANK, fresh, grade, pick, apply, newRound, matches, instantMs, counts, IV, ROUND, mergeState, cleanState, mood, alike, hears, learn, judge, band, playDay, day, TRUST } from "../public/engine.js";
 
 test("the word sets load, with duplicates removed", () => { assert.equal(ALLKEYS.length, 707); assert.equal(RANK.get("the"), 0); });
 
@@ -53,7 +53,7 @@ function play(frontier, rounds, seed = 1) {
 test("a reader with a frontier at 180 mostly succeeds while the easy words are swept up", () => {
   const { S, rate, c } = play(180, 12);
   assert.ok(rate >= 0.8, "success rate " + rate.toFixed(2));
-  assert.ok(c.burned + c.locked >= 100, "burned " + (c.burned + c.locked));
+  assert.ok(c.burned + c.locked >= 90, "burned " + (c.burned + c.locked));    // fewer than before 6 Dec 2026: uncommon words now need three checks
   assert.ok(c.side <= 12, "side pile " + c.side);
   assert.ok(S.level >= 150 && S.level <= 260, "frontier estimate " + S.level);
 });
@@ -168,12 +168,39 @@ test("a reader's own way of saying a word is learned from saying it back twice, 
   assert.equal(hears(mergeState(fresh(), c), "wed", "red"), "own");
   assert.deepEqual(cleanState({ w: {}, al: { red: { "<b>": 5 }, nope: { x: 3 } } }).al, {});
 });
-test("a word waved through on a near miss is on a shorter leash until the phone hears it properly", () => {
+test("a word past the commonest 150 needs instant reads 1, 3 and 7 play days later before it is known", () => {
   const S = fresh();
-  grade(S, "rabbit", "fast", 600, 100, true); assert.equal(S.w.rabbit.d, 101, "back the next day, not in a week"); assert.equal(S.w.rabbit.q, 1);
-  grade(S, "rabbit", "fast", 600, 101, true); assert.equal(S.w.rabbit.s, 3, "a second near miss does not move it up"); assert.equal(S.w.rabbit.d, 104);
-  grade(S, "rabbit", "fast", 600, 104, false); assert.equal(S.w.rabbit.q, undefined); assert.equal(S.w.rabbit.s, 3); assert.equal(S.w.rabbit.d, 111, "heard properly: now its week");
-  grade(S, "rabbit", "fast", 600, 111, false); assert.equal(S.w.rabbit.s, 6, "and then it is locked");
-  grade(S, "friend", "fast", 600, 100, false); assert.equal(S.w.friend.d, 107); grade(S, "friend", "fast", 600, 107, false); assert.equal(S.w.friend.s, 6, "a properly heard word is unchanged: one check, then locked");
-  assert.equal(cleanState(Object.assign(S, { lv: 2 })).w.rabbit.q, undefined); grade(S, "garden", "fast", 600, 100, true); assert.equal(cleanState(S).w.garden.q, 1);
+  assert.ok(RANK.get("rabbit") >= TRUST);
+  grade(S, "rabbit", "fast", 600, 10); assert.equal(S.w.rabbit.s, 2, "burned on first sight"); assert.equal(S.w.rabbit.d, 11, "back the next play day");
+  assert.equal(band(S, "rabbit"), "burned");
+  grade(S, "rabbit", "fast", 600, 11); assert.equal(S.w.rabbit.d, 14, "then after 3");
+  grade(S, "rabbit", "fast", 600, 14); assert.equal(S.w.rabbit.d, 21, "then after 7"); assert.equal(band(S, "rabbit"), "burned", "not known yet");
+  grade(S, "rabbit", "fast", 600, 21); assert.equal(band(S, "rabbit"), "locked", "known after the week check");
+  grade(S, "friend", "fast", 600, 10); grade(S, "friend", "slow", 2000, 11); assert.equal(S.w.friend.d, 12, "a slow check: back again the next play day");
 });
+test("a near miss on first sight is never trusted, even for a common word", () => {
+  const S = fresh(); grade(S, "the", "fast", 600, 10, true); assert.equal(S.w.the.s, 2); assert.equal(S.w.the.d, 11); assert.equal(S.w.the.q, 1);
+});
+test("judging: only the top guess passes, and only when it is the word alone", () => {
+  const S = fresh();
+  assert.deepEqual(judge(S, ["set"], "set"), { how: "exact", clean: true, lower: false });
+  assert.equal(judge(S, ["set set"], "set").clean, true, "said twice is fine");
+  assert.equal(judge(S, ["um set"], "set").clean, true, "filler is ignored");
+  assert.equal(judge(S, ["sat set"], "set").clean, false, "wrong then right: right but slow");
+  assert.equal(judge(S, ["s set"], "set").clean, false, "sounded out: right but slow");
+  assert.equal(judge(S, ["any one"], "anyone").clean, true, "a word split in two");
+  const low = judge(S, ["sit", "set"], "set"); assert.equal(low.lower, true); assert.ok(low.how, "a lower guess still names it, so it is right but comes back");
+  assert.equal(judge(S, ["sit", "sot"], "set").how, ""); assert.equal(judge(S, ["sat"], "set").how, "close", "a sound-alike is close, which the game counts as slow");
+  assert.equal(judge(S, [], "set").how, "");
+});
+test("play days: a word due in 3 days waits for 3 days of play, however far apart", () => {
+  const S = fresh();
+  assert.equal(playDay(S, 1000), 1); assert.equal(playDay(S, 1000), 1, "same calendar day, same play day");
+  grade(S, "rabbit", "fast", 600); assert.equal(S.w.rabbit.d, 2);
+  assert.equal(playDay(S, 1030), 2, "a month off counts as one play day");
+  const old = { w: { rabbit: { s: 3, d: day() + 3, r: 0, n: 2, m: 0, b: 600 }, friend: { s: 2, d: day() - 5, r: 0, n: 1, m: 0, b: 700 } } };
+  const c = cleanState(old); assert.equal(c.pd, 1); assert.equal(c.w.rabbit.d, 4, "calendar due dates become play days from now"); assert.equal(c.w.friend.d, 1, "overdue stays due");
+  assert.equal(cleanState(c).w.rabbit.d, 4, "converted once only");
+  assert.equal(mergeState(Object.assign(fresh(), { pd: 3 }), Object.assign(fresh(), { pd: 7 })).pd, 7);
+});
+

@@ -1,10 +1,10 @@
 // Word Burn: the screen, the voice and the fireworks. The rules of the game live in engine.js.
-import { LISTS, SCHOOL, ALLKEYS, ROUND, fresh, matches, hears, learn, instantMs, pick, apply, newRound, counts, band, mergeState, cleanState } from "./engine.js";
+import { LISTS, SCHOOL, ALLKEYS, ROUND, NOISE_MS, fresh, matches, hears, judge, learn, instantMs, pick, apply, newRound, counts, band, mergeState, cleanState, playDay } from "./engine.js";
 import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v25";
+const SHORT = "v26";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -134,8 +134,9 @@ function say(text, quiet) {
 const ears = { stream: null, analyser: null, buf: null, rec: null, want: false, down: false, poll: 0, lvl: 0, quiet: [], quietest: Infinity, onText: null, onLevel: null, error: "", stale: null, lastRaw: [], lastFinal: true, live: false, ignoreUntil: 0, peak: 0 };
 if (NATIVE) window.__ears = {
   levels(list) { for (const [v, wall] of list) { ears.lvl = v; if (v > ears.peak) ears.peak = v; if (ears.onLevel) ears.onLevel(v, wall - performance.timeOrigin); } },
-  text(texts, final) { dbg(final ? "TEXT" : "text", texts); if (ears.onText) ears.onText(texts, !!final); },
-  state(s) { dbg("app ears: " + s); ears.live = s === "on"; if (ears.opened) ears.opened(s); },
+  // segs: the top guess word by word, [text, start (clock ms), length ms], when the recogniser gave timings.
+  text(texts, final, segs) { dbg(final ? "TEXT" : "text", segs && segs.length ? { texts, segs: segs.map(x => [x[0], Math.round(x[1] - performance.timeOrigin), Math.round(x[2])]) } : texts); if (ears.onText) ears.onText(texts, !!final, segs || null); },
+  state(s) { dbg("app ears: " + s); if (String(s).startsWith("vocab")) return; ears.live = s === "on"; if (ears.opened) ears.opened(s); },
   said() { if (ears.said) ears.said(); },
   voice(name) { dbg("app voice", name); },
 };
@@ -215,6 +216,7 @@ async function openEars() {
   if (NATIVE) {
     ears.want = true; ears.down = false; ears.quiet = []; ears.quietest = Infinity;
     await new Promise((res, rej) => { ears.opened = st => { ears.opened = null; st === "on" ? res() : rej(new Error(st)); }; tell({ cmd: "open" }); setTimeout(() => rej(new Error("no answer from the app")), 15000); });
+    tell({ cmd: "vocab", words: ALLKEYS });                           // once per launch the app makes the word list into its own vocabulary
     return;
   }
   if (!SR) throw new Error("no dictation");
@@ -253,32 +255,49 @@ function quietRoom() {
     };
   });
 }
-// Show-time listening for one word. Resolves {right, onset, heard} or {unheard:true}.
+// Show-time listening for one word. Resolves {right, onset, heard, how, clean, lower, wordAt} or {unheard:true}.
+// onset: when the voice began (ms after the word appeared). wordAt: when the right word itself began, if the phone said, so a
+// sounded-out or self-corrected read is timed to the right word, not to the first sound.
 function listen(key, t0, floor, limitMs = 6000) {
   return new Promise(res => {
     const low = Math.min(0.04, Math.max(floor * 5, 0.0015)), line = Math.min(0.08, Math.max(floor * 12, 0.004));
-    let seg = 0, high = 0, onset = null, heard = "", settled = false, wrongTimer = 0; ears.peak = 0;
+    let seg = 0, high = 0, onset = null, heard = "", settled = false, wrongTimer = 0, found = null, settleTimer = 0; ears.peak = 0;
     if (NATIVE) tell({ cmd: "word", key });                          // a fresh recogniser for each word, told which word to expect
     const end = out => {
-      if (settled) return; settled = true; clearTimeout(giveUp); clearTimeout(wrongTimer); ears.onLevel = ears.onText = null;
+      if (settled) return; settled = true; clearTimeout(giveUp); clearTimeout(wrongTimer); clearTimeout(settleTimer); ears.onLevel = ears.onText = null;
       dbg("result", Object.assign({ peak: +ears.peak.toFixed(4), dictationOn: ears.live }, out));
       res(out);
     };
     const hist = [];                                                 // the sound levels of this word, for working out the start afterwards
     // No live start, but words have arrived: look back through the levels for where the voice began.
-    const lookBack = () => { if (onset != null) return; const o = voiceStart(hist, t0, floor, ears.peak); if (o != null) { onset = o; dbg("voice start worked out afterwards", { ms: o, room: +floor.toFixed(4), peak: +ears.peak.toFixed(4) }); } };
+    const lookBack = () => { if (onset != null) return; const o = voiceStart(hist, t0, floor, ears.peak, NOISE_MS); if (o != null) { onset = o; dbg("voice start worked out afterwards", { ms: o, room: +floor.toFixed(4), peak: +ears.peak.toFixed(4) }); } };
     ears.onLevel = (v, now) => {
       if (onset != null) return;
       if (hist.length < 2400) hist.push(now, v);
-      if (now - t0 > 120 && v > low) { if (!seg) seg = now; if (v > line) { if (!high) high = now; if (now - high >= 30) { onset = seg - t0; dbg("voice started", Math.round(onset)); clearTimeout(giveUp); giveUp = setTimeout(() => end(heard ? { right: false, onset, heard } : { unheard: true, voice: onset != null }), 3200); } } else high = 0; }
+      // Sound in the first 0.3 s is the tail of the last word or the room, never a read: no one reads that fast.
+      if (now - t0 > NOISE_MS && v > low) { if (!seg) seg = now; if (v > line) { if (!high) high = now; if (now - high >= 30) { onset = seg - t0; dbg("voice started", Math.round(onset)); clearTimeout(giveUp); giveUp = setTimeout(() => end(found || (heard ? { right: false, onset, heard } : { unheard: true, voice: onset != null })), 3200); } } else high = 0; }
       else { high = 0; seg = 0; }
+    };
+    // When the right word began, from the phone's word timings: the last time the word itself appears in the top guess.
+    const wordAt = segs => {
+      if (!segs || !segs.length) return null;
+      let at = null; for (const x of segs) if (hears(S, String(x[0]), key) === "exact" || hears(S, String(x[0]), key) === "own") { at = x[1] - performance.timeOrigin - t0; break; }
+      return at != null && at > 0 ? Math.round(at) : null;
     };
     // Dictation keeps settling earlier words after the game has moved on, sometimes rewriting them into one phrase.
     // So a text counts for this word only if it names the word, or arrives after this word's voice has started.
-    ears.onText = (texts, final) => {
-      const now = performance.now(), how = texts.map(t => hears(S, t, key)).find(Boolean), named = !!how;
+    ears.onText = (texts, final, segs) => {
+      const now = performance.now(), j = judge(S, texts, key);
       lookBack();
-      if (named && now - t0 > 250) { heard = texts[0]; show1(heard); return end({ right: true, onset, heard, how }); }
+      if (j.how && now - t0 > 250) {
+        heard = texts[0]; show1(heard);
+        found = { right: true, onset, heard, how: j.how, clean: j.clean, lower: j.lower, wordAt: wordAt(segs) };
+        // In the app, the phone is asked to finish, so its final guess (with word timings) is the one judged. The web gives no timings.
+        if (!NATIVE || final) return end(found);
+        if (!settleTimer) { tell({ cmd: "settle" }); settleTimer = setTimeout(() => end(found), 900); }
+        return;
+      }
+      if (found) { if (final) { heard = texts[0]; show1(heard); end({ right: false, onset, heard, tookBack: true }); } return; }   // the phone's final guess took the word back
       if (onset == null || now < t0 + onset + 200) { dbg("that text came before this word was spoken; ignored"); return; }
       // Dictation often settles the word before this one a moment after this one has begun. That is not a wrong answer to this word.
       const prev = R && R.prev;
@@ -287,7 +306,7 @@ function listen(key, t0, floor, limitMs = 6000) {
       if (final) { clearTimeout(wrongTimer); wrongTimer = setTimeout(() => end({ right: false, onset, heard }), 1200); }   // time for the right word to follow
     };
     const show1 = t => { const el = document.getElementById("heard"); if (el) el.textContent = "Heard: " + t; };
-    let giveUp = setTimeout(() => end(heard ? { right: false, onset, heard } : { unheard: true, voice: onset != null }), limitMs);
+    let giveUp = setTimeout(() => end(found || (heard ? { right: false, onset, heard } : { unheard: true, voice: onset != null })), limitMs);
   });
 }
 
@@ -303,6 +322,7 @@ async function startRound() {
   say(" ", true);                                                     // phones only let a page speak later if it first speaks from a tap
   { const last = store.get("wb.debug"), old = store.get("wb.debug.old") || []; if (last && last.length) { old.push(last); store.set("wb.debug.old", old.slice(-4)); } }   // keep the four games before this one too
   DBG.length = 0; dbg0 = performance.now(); dbg("game", { version: VERSION, voice, speaks: NATIVE ? "the app" : voice ? voice.name : "phone default", homeScreen: standalone(), instant: instantMs(S), level: S.level, device: navigator.userAgent });
+  playDay(S); save();                                                 // a new day of play moves every "come back in N days" on by one
   R = newRound(); T = { voice, outs: [], score: 0, combo: 0, maxCombo: 0, burned: [], later: [], fastest: null, stop: false, retried: {}, from: stepsNow(), sideBefore: sideWords() };
   playScreen();
   if (voice) {
@@ -348,7 +368,17 @@ async function playCard(card) {
         setSay("", "Didn’t catch that", "Say it again."); await wait(900); return playCard(card);
       }
       out = "miss";
-    } else { soft = r.how === "close"; heard = r.heard || ""; rt = r.onset || 0; out = !r.right ? "miss" : r.onset != null && r.onset <= limit ? "fast" : "slow"; }
+    } else {
+      heard = r.heard || "";
+      // Timed to the right word: if the phone says the word itself began later than the first sound (sounding out, a false
+      // start), the later time counts.
+      rt = Math.max(r.onset || 0, r.wordAt || 0);
+      // Right but slow, so the word comes back: only a lower guess named it, the top guess had more than the word, the phone
+      // was only close, or the read was not timed.
+      const why = !r.right ? "" : r.lower ? "only a lower guess" : !r.clean ? "more than the word" : r.how === "close" ? "only close" : !rt ? "not timed" : "";
+      out = !r.right ? "miss" : !why && rt <= limit ? "fast" : "slow";
+      if (why) dbg("counted as slow: " + why);
+    }
   } else {
     const tap = await new Promise(res => { T.tap = res; }); if (!R || T.stop) return;
     rt = Math.max(150, performance.now() - t0 - 300); out = tap === "no" ? "miss" : rt <= limit ? "fast" : "slow";
@@ -360,8 +390,7 @@ async function tapInstead() { dbg("switched to tapping for this round"); closeEa
 async function settle(card, out, rt, heard, soft) {
   const wordEl = document.getElementById("word"), cardEl = document.getElementById("card");
   T.tap = null; drawFoot("wait");                                    // answer buttons go as soon as one is used
-  const limit = instantMs(S), g = apply(S, R, card, out, rt, undefined, !!soft);
-  if (soft && heard) learn(S, card.key, heard);                       // the same near miss heard again later becomes this reader's own way of saying it
+  const limit = instantMs(S), g = apply(S, R, card, out, rt, S.pd, !!soft);
   dbg("OUTCOME " + card.key, { out, ms: Math.round(rt), heard, soft: !!soft }); saveDbg();
   T.outs.push(out); drawDots();
   if (out === "miss") { T.combo = 0; if (heard) { S.log.push({ t: Date.now(), k: card.key, heard: String(heard).slice(0, 40) }); S.log = S.log.slice(-30); } }
