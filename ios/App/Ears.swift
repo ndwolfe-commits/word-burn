@@ -76,7 +76,8 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
             engine.prepare()
         }
         if !engine.isRunning { try engine.start() }
-        if let v = bestVoice { send("voice", "\"" + v.name.replacingOccurrences(of: "\"", with: "") + " (" + quality(v) + ")\"") }
+        if !recorded.isEmpty { send("voice", "\"recorded words (\(recorded.count)), else the phone's voice\"") }
+        else if let v = bestVoice { send("voice", "\"" + v.name.replacingOccurrences(of: "\"", with: "") + " (" + quality(v) + ")\"") }
     }
 
     private func quality(_ v: AVSpeechSynthesisVoice) -> String { v.quality == .premium ? "premium" : v.quality == .enhanced ? "enhanced" : "standard" }
@@ -173,6 +174,22 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         return gb.first { $0.quality == .premium } ?? gb.first { $0.quality == .enhanced } ?? AVSpeechSynthesisVoice(language: "en-GB")
     }()
 
+    // The words recorded once with ElevenLabs (scripts/voice.mjs), shipped inside the app in the "voice" folder.
+    private lazy var recorded: [String: URL] = {
+        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("voice", isDirectory: true),
+              let data = try? Data(contentsOf: dir.appendingPathComponent("voice.json")),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let files = obj["files"] as? [String: String] else { return [:] }
+        return files.mapValues { dir.appendingPathComponent($0) }
+    }()
+
+    private func readRecording(_ url: URL) -> AVAudioPCMBuffer? {
+        guard let file = try? AVAudioFile(forReading: url),
+              let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: pcm)) != nil, pcm.frameLength > 0 else { return nil }
+        return toPlayFormat(pcm)
+    }
+
     private func say(_ text: String) {
         let line = AVSpeechUtterance(string: text)
         line.voice = bestVoice
@@ -183,6 +200,8 @@ final class Ears: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate 
         speakingID += 1
         let id = speakingID
         guard engine.isRunning else { voice.speak(line); return }
+        // A recorded word, if there is one; the phone's own voice for anything else.
+        if let url = recorded[text], let pcm = readRecording(url) { play([pcm], id: id, fallback: line); return }
         var parts: [AVAudioPCMBuffer] = []
         voice.write(line) { [weak self] buffer in
             guard let self, let pcm = buffer as? AVAudioPCMBuffer else { return }

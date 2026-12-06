@@ -1,0 +1,35 @@
+# Records the game's words with ElevenLabs and commits the recordings to ios/voice/, so the next TestFlight build speaks with them.
+# Started by hand or by Claude: Actions, Voice, Run workflow. Needs the repository secret ELEVENLABS_API_KEY.
+name: Voice
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: "ElevenLabs voice ID (blank: George, a warm British voice)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Record the words
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          VOICE_ID: ${{ inputs.voice }}
+        run: node scripts/voice.mjs
+      - name: Commit the recordings
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add ios/voice
+          if git diff --cached --quiet; then echo "Nothing new recorded."; exit 0; fi
+          git commit -m "Voice: words recorded with ElevenLabs"
+          git push
