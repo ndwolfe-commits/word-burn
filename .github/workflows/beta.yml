@@ -1,0 +1,27 @@
+# TestFlight for outside testers (the "Friends" group). Started by hand or by Claude. Copied from the Senet repository.
+name: TestFlight outside testers
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "status, setup, info, submit or link"
+        required: true
+        default: status
+      args:
+        description: "extra words, e.g. email first last"
+        required: false
+        default: ""
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Talk to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m pip install --quiet pyjwt cryptography
+          python3 scripts/beta.py "${{ inputs.action }}" ${{ inputs.args }}

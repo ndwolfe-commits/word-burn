@@ -1,0 +1,13 @@
+{
+  "description": "Word Burn is a reading game for children learning sight words. A word appears, the child reads it aloud, and the phone listens. A word read right and quickly burns up in fireworks; anything else comes back until it sticks. Each round moves a climber further up a mountain.\n\nThe listening happens on the phone: no voice is recorded, stored or sent anywhere.\n\nThis is an early test version. Please tell us anything that is confusing or broken.",
+  "feedbackEmail": "ndwolfe@gmail.com",
+  "whatToTest": "Add a player, tap Play and read each word aloud. Read some quickly, some slowly and get one wrong on purpose: a quick right read should burn in fireworks, a slow one should come back later, and a wrong one should be spoken by the phone and then said back. If listening is not possible, Settings has a mode where a grown-up taps Got it or Not yet instead.",
+  "review": {
+    "contactFirstName": "Nathan",
+    "contactLastName": "Wolfe",
+    "contactPhone": "+447960679931",
+    "contactEmail": "ndwolfe@gmail.com",
+    "demoAccountRequired": false,
+    "notes": "No sign-in is needed. Open the app, type any name for the player, tap Play and read the words aloud. The microphone and speech recognition are used only to hear which word was read and how quickly; speech recognition runs on the device where the phone supports it, and nothing is recorded or stored. If you cannot speak aloud, open Settings and choose 'A grown-up taps' to play by tapping. Family sync in Settings is optional and not yet switched on in this build."
+  }
+}
