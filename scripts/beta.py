@@ -60,7 +60,7 @@ def friends():
 action = sys.argv[1]
 
 if action == "status":
-    print("APP:", app["attributes"]["name"], APP)
+    print("APP:", app["attributes"]["name"], APP, "main language:", app["attributes"].get("primaryLocale"))
     for g in groups():
         a = g["attributes"]
         testers = call("GET", f"/betaGroups/{g['id']}/betaTesters?limit=50")["data"]
@@ -97,25 +97,28 @@ elif action == "info":
     info = json.load(open("docs/beta-info.json"))
     locs = call("GET", f"/apps/{APP}/betaAppLocalizations")["data"]
     attrs = {k: info[k] for k in ("description", "feedbackEmail", "privacyPolicyUrl", "marketingUrl") if info.get(k)}
-    en = next((l for l in locs if l["attributes"]["locale"].startswith("en")), None)
-    if en:
-        call("PATCH", f"/betaAppLocalizations/{en['id']}", {"data": {"type": "betaAppLocalizations", "id": en["id"], "attributes": attrs}})
-    else:
-        call("POST", "/betaAppLocalizations", {"data": {"type": "betaAppLocalizations", "attributes": {"locale": "en-US", **attrs},
-             "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
-    print("Test information written")
+    # Apple wants the test information in the app's own main language (en-GB here), so write it there and in en-US.
+    for locale in dict.fromkeys([app["attributes"].get("primaryLocale") or "en-US", "en-US"]):
+        have = next((l for l in locs if l["attributes"]["locale"] == locale), None)
+        if have:
+            call("PATCH", f"/betaAppLocalizations/{have['id']}", {"data": {"type": "betaAppLocalizations", "id": have["id"], "attributes": attrs}})
+        else:
+            call("POST", "/betaAppLocalizations", {"data": {"type": "betaAppLocalizations", "attributes": {"locale": locale, **attrs},
+                 "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
+        print("Test information written for", locale)
     rd = info["review"]
     call("PATCH", f"/betaAppReviewDetails/{APP}", {"data": {"type": "betaAppReviewDetails", "id": APP, "attributes": rd}})
     print("Review contact written")
     b = latest_builds(1)[0]
     wl = call("GET", f"/builds/{b['id']}/betaBuildLocalizations")["data"]
-    en = next((l for l in wl if l["attributes"]["locale"].startswith("en")), None)
-    if en:
-        call("PATCH", f"/betaBuildLocalizations/{en['id']}", {"data": {"type": "betaBuildLocalizations", "id": en["id"], "attributes": {"whatsNew": info["whatToTest"]}}})
-    else:
-        call("POST", "/betaBuildLocalizations", {"data": {"type": "betaBuildLocalizations", "attributes": {"locale": "en-US", "whatsNew": info["whatToTest"]},
-             "relationships": {"build": {"data": {"type": "builds", "id": b["id"]}}}}})
-    print("What to Test written for build", b["build"])
+    for locale in dict.fromkeys([app["attributes"].get("primaryLocale") or "en-US", "en-US"]):
+        have = next((l for l in wl if l["attributes"]["locale"] == locale), None)
+        if have:
+            call("PATCH", f"/betaBuildLocalizations/{have['id']}", {"data": {"type": "betaBuildLocalizations", "id": have["id"], "attributes": {"whatsNew": info["whatToTest"]}}})
+        else:
+            call("POST", "/betaBuildLocalizations", {"data": {"type": "betaBuildLocalizations", "attributes": {"locale": locale, "whatsNew": info["whatToTest"]},
+                 "relationships": {"build": {"data": {"type": "builds", "id": b["id"]}}}}})
+        print("What to Test written for build", b["build"], locale)
 
 elif action == "submit":
     b = latest_builds(1)[0]
