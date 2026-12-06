@@ -13,10 +13,9 @@ targets:
       - path: web            # the built game (dist/), copied here before generating
         type: folder
         buildPhase: resources
-      - path: voice          # the words recorded with ElevenLabs (scripts/voice.mjs); the app uses the phone's voice without them
+      - path: voice          # the words recorded with ElevenLabs (scripts/voice.mjs); the phone's voice for any word not there
         type: folder
         buildPhase: resources
-        optional: true
     info:
       path: Info.plist
       properties:
