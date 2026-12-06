@@ -32,8 +32,14 @@ if (D.active && me()) S = loadState(D.active); else D.active = null;
 
 /* ---------- family sync: the same player on any phone ---------- */
 const net = { ok: null, busy: false, note: "" };
+// Where the family store lives. The Cloudflare copy of the game is served by the store itself, so it asks its own address.
+// The iPhone app and the GitHub Pages copy have no store of their own: they ask STORE, filled in at build time from the
+// file data/store-url.txt (the Cloudflare address, e.g. https://word-burn.example.workers.dev). Empty: no family sync.
+const STORE = "";
+const API = !(NATIVE || location.hostname.endsWith("github.io")) ? "api/" : STORE ? STORE.replace(/\/+$/, "") + "/api/" : "";
 async function call(method, path, body) {
-  const r = await fetch("api/" + path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  if (!API) throw new Error("Family sync is not switched on for this copy.");
+  const r = await fetch(API + path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
   const data = (r.headers.get("content-type") || "").includes("json") ? await r.json() : null;
   if (!r.ok || !data) throw new Error((data && data.error) || "The family store did not answer.");
   return data;

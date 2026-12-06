@@ -53,3 +53,10 @@ test("the build fingerprints the scripts and the page loads whichever version.js
   const page = fs.readFileSync("dist/index.html", "utf8"); assert.ok(page.includes('fetch("version.json?t=" + Date.now(), { cache: "no-store" })')); assert.ok(page.includes("location.reload()")); assert.ok(!page.includes('src="game.js"'));
   assert.ok(fs.existsSync("dist/test.html") && fs.existsSync("dist/icon-180.png"));
 });
+
+test("the iPhone app's page can reach the store from its own address", async () => {
+  const store = new Map(), env = { WB_KV: { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); } }, ASSETS: { fetch: async () => new Response("page") } };
+  const pre = await worker.fetch(new Request("https://x.test/api/family/ABCDEFGH/players/abc12345", { method: "OPTIONS", headers: { origin: "wordburn://game", "access-control-request-method": "PUT" } }), env);
+  assert.equal(pre.status, 204); assert.equal(pre.headers.get("access-control-allow-origin"), "*"); assert.match(pre.headers.get("access-control-allow-methods"), /PUT/);
+  const r = await worker.fetch(new Request("https://x.test/api/health"), env); assert.equal(r.headers.get("access-control-allow-origin"), "*");
+});

@@ -7,7 +7,9 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";       // no 0, O, 1, I or L
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/, ID = /^[a-z0-9]{6,16}$/;
 const MAX_BODY = 200000, MAX_PLAYERS = 12, KEEP = 60 * 60 * 24 * 400;   // unused families fade after about 13 months
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+// The iPhone app's page is not served from here, so the store answers any page (the family code is the key, not the page).
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" };
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
 const bad = (status, error) => json({ error }, status);
 export function newCode() { const b = crypto.getRandomValues(new Uint8Array(8)); return Array.from(b, x => ALPHABET[x % ALPHABET.length]).join(""); }
 export const cleanName = n => String(n == null ? "" : n).replace(/[\u0000-\u001f<>&"'`\\]/g, "").trim().slice(0, 20);
@@ -56,6 +58,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
       try { return await api(request, env, url.pathname); } catch (e) { return bad(500, "Something went wrong in the family store."); }
     }
     return env.ASSETS.fetch(request);

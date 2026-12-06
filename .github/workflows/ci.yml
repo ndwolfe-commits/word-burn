@@ -37,4 +37,6 @@ jobs:
             exit 0
           fi
           npm install --no-audit --no-fund
-          npx wrangler deploy
+          npx wrangler deploy 2>&1 | tee deploy.log
+          url=$(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1)
+          echo "::notice::Family store address: $url (put it in data/store-url.txt so the iPhone app uses it)"

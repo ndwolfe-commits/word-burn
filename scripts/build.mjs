@@ -12,7 +12,11 @@ const named = f => f.replace(/\.js$/, "." + v + ".js");
 for (const f of scripts) {
   let text = read(f);
   for (const g of scripts) text = text.split('"./' + g + '"').join('"./' + named(g) + '"');
-  if (f === "game.js") { if (!text.includes('const BUILD = "dev";')) throw new Error("game.js has no BUILD line"); text = text.replace('const BUILD = "dev";', 'const BUILD = "' + v + '";'); }
+  if (f === "game.js") { if (!text.includes('const BUILD = "dev";')) throw new Error("game.js has no BUILD line"); text = text.replace('const BUILD = "dev";', 'const BUILD = "' + v + '";');
+    // The family store's address, for the app and GitHub Pages: data/store-url.txt (written once the store is first deployed), or WB_STORE.
+    const urlFile = path.join(root, "data", "store-url.txt");
+    const store = (process.env.WB_STORE || (fs.existsSync(urlFile) ? fs.readFileSync(urlFile, "utf8") : "")).trim();
+    if (store) { if (!/^https:\/\/[a-z0-9.-]+\/?$/i.test(store)) throw new Error("WB_STORE should be like https://word-burn.example.workers.dev/"); text = text.replace('const STORE = "";', "const STORE = " + JSON.stringify(store) + ";"); } }
   fs.writeFileSync(path.join(out, named(f)), text);
 }
 const tag = '<script type="module" src="game.js"></script>', page = read("index.html");
