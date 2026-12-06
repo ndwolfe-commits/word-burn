@@ -97,3 +97,23 @@ Read this first in a new session. It records what is built, what was decided and
 ## Simulation (30 Nov 2026)
 
 `sim/` compares Word Burn's scheduler with the published flashcard methods on simulated readers. First run: the ranking turns on how fast a child retrieves a newly learned word, which is not yet measured. See `sim/README.md`. Next step: fit the reader model to real game records.
+
+## First test with a young player, and the next build (6 Dec 2026)
+
+The phone heard a child's voice well. Real reading slips were caught. The game was too lenient on about 1 card in 10.
+
+What slipped through:
+- Self-corrections given full credit (a wrong word, then the right one).
+- Sounding out timed from the first sound, so a slow, sounded-out read scored as instant.
+- A lower guess from the phone rescuing a wrong top guess (the app sends the top three).
+- Leftover speech scored as an impossible 0.19 s read.
+
+Next build (one TestFlight build, then beta review):
+1. Hearing: only the phone's top guess can pass a word (a lower guess at most makes it come back); a wrong word then the right one counts as right but slow; time runs to the start of the right word; under 0.3 s is noise. The right word said twice is fine.
+2. Cycling: a first-sight instant read is trusted with one check only for about the first 150 words on the list. Every other word needs instant reads the next day, after 3 days and after a week before it counts as known. Self-corrected, sounded-out or "close" reads count as slow.
+3. Voice: all words and spoken lines pre-recorded once with ElevenLabs and built into the app. The account holder puts the key in GitHub secrets.
+4. Apple custom vocabulary for the word list.
+5. Family sync (one family code per phone), so a player is the same on any phone.
+6. Submit for TestFlight beta review; share the public link with family.
+
+Held back: a children's recogniser (KeenASR, price not public) unless 1 to 4 still leave misses.
