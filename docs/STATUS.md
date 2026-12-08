@@ -117,6 +117,10 @@ Next build (one TestFlight build, then beta review). The owner changed the order
 5. Family sync (one family code per phone), so a player is the same on any phone. **App side done; waiting on Cloudflare.** Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub secrets; then the address goes in `data/store-url.txt`.
 6. Submit for TestFlight beta review; share the public link with family. **Build 10 submitted 6 Dec 2026** (Waiting for review). Public link: https://testflight.apple.com/join/RAgQGfrs (group "Friends", limit 10; works once approved). Tooling: `scripts/beta.py` and the "TestFlight outside testers" workflow (status, setup, info, submit, link), copied from Senet; test information in `docs/beta-info.json`.
 
+## v28 (8 Dec 2026): family sync switched on
+
+The family store is live at https://word-burn.ndwolfe.workers.dev (Cloudflare account ndwolfe@gmail.com, KV namespace word-burn-wb-kv, created by the first deploy). Its address is in `data/store-url.txt`, so the app and the GitHub Pages copy use it.
+
 ## v27 / build 12 (8 Dec 2026), after Asa's first v26 rounds
 
 Asa's v26 rounds: word timings and the custom vocabulary both work on his phone ("vocab ready"). Two reads passed that should not have, by the owner's judgement:
