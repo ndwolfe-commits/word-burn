@@ -117,6 +117,12 @@ Next build (one TestFlight build, then beta review). The owner changed the order
 5. Family sync (one family code per phone), so a player is the same on any phone. **App side done; waiting on Cloudflare.** Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub secrets; then the address goes in `data/store-url.txt`.
 6. Submit for TestFlight beta review; share the public link with family. **Build 10 submitted 6 Dec 2026** (Waiting for review). Public link: https://testflight.apple.com/join/RAgQGfrs (group "Friends", limit 10; works once approved). Tooling: `scripts/beta.py` and the "TestFlight outside testers" workflow (status, setup, info, submit, link), copied from Senet; test information in `docs/beta-info.json`.
 
+## v29 (8 Dec 2026): how to play, and joining the family from the first screen
+
+- A 25-second demonstration plays itself before a phone's first round (and from "How to play" on the start screen): an instant read burns, a slow read comes back, a wrong read is spoken by the phone and said back. The phone's recorded voice stands in for the reader; nothing is heard or scored. Skip goes home.
+- "Who's playing?" on a phone not in a family has the family code box right there. Joining a family with one player picks that player.
+- Settings in a family: "Send the invite to family" opens the share sheet (or copies) with the TestFlight link and the code.
+
 ## v28 (8 Dec 2026): family sync switched on
 
 The family store is live at https://word-burn.ndwolfe.workers.dev (Cloudflare account ndwolfe@gmail.com, KV namespace word-burn-wb-kv, created by the first deploy). Its address is in `data/store-url.txt`, so the app and the GitHub Pages copy use it.

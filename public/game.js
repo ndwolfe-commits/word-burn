@@ -4,7 +4,7 @@ import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v28";
+const SHORT = "v29";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -318,6 +318,47 @@ function listen(key, t0, floor, limitMs = 6000) {
   });
 }
 
+/* ---------- how to play: a 25-second demonstration, run on a phone's first round and from "How to play" ---------- */
+// It plays itself on the round screen: the phone's own voice stands in for the reader. Nothing is heard or scored.
+// Resolves true to carry on into the round, false if skipped to home.
+async function demo() {
+  let stop = false, resolveSkip; const skipped = new Promise(r => { resolveSkip = r; });
+  put("",
+    h("div", { class: "row spread" }, h("div", { class: "muted small" }, "How to play"), h("button", { class: "ghost", style: "width:auto", onclick: () => { stop = true; resolveSkip(); } }, "Skip")),
+    h("div", { class: "combo" }),
+    h("div", { class: "stage" }, h("div", { class: "card", id: "card" }, h("span", { id: "word", class: "dot" })), h("div", { class: "say", id: "say", "aria-live": "polite" })),
+    h("div", { class: "shelf" }), h("div", { class: "foot", id: "foot" }));
+  const step = ms => Promise.race([wait(ms), skipped]);
+  const word = w => { const el = document.getElementById("word"), c = document.getElementById("card"); if (!el) return; c.className = "card"; el.className = ""; el.textContent = w; el.style.fontSize = Math.max(30, Math.min(112, (c.clientWidth - 36) / (Math.max(3, w.length) * .6))) + "px"; };
+  const foot = t => { const f = document.getElementById("foot"); if (f) { f.textContent = ""; if (t) f.append(h("div", { class: "listen" }, h("span", { id: "heard" }, t))); } };
+  const scenes = [
+    async () => { word("look"); setSay("", "A word appears.", "Read it out loud, straight away."); await step(2200); if (stop) return; foot("🗣 “look”"); await say("look"); if (stop) return;
+      document.getElementById("word").className = "burn"; fireworks(true); sfx.fast(); setSay("fast", "Quick and right: it burns! 🔥", "Every burned word is a step up the mountain."); await step(3200); },
+    async () => { foot(""); word("because"); setSay("", "Not sure?", "Take your time."); await step(2600); if (stop) return; foot("🗣 … … “because”"); await say("because"); if (stop) return;
+      sfx.slow(); setSay("slow", "Right, but slow.", "It comes back later for another go."); await step(3200); },
+    async () => { foot(""); word("said"); setSay("", "Got it wrong?", ""); await step(1600); if (stop) return; foot("🗣 “sad”"); await step(1200); if (stop) return;
+      sfx.miss(); setSay("miss", "The phone says it for you…", ""); await say("said"); if (stop) return; setSay("miss", "…then you say it back.", "It keeps coming back until it sticks."); foot(""); await step(3600); },
+  ];
+  for (const sc of scenes) { if (stop) break; await sc(); }
+  if (stop) return false;
+  word(""); document.getElementById("word").className = "dot";
+  setSay("", "That’s it. Your turn!", "Read each word out loud as fast as you can.");
+  const go = await new Promise(r => { const f = document.getElementById("foot"); f.textContent = ""; f.append(h("div", { class: "pair" }, h("button", { class: "big no", onclick: () => r(false) }, "Not now"), h("button", { class: "big yes", onclick: () => r(true) }, "Play"))); skipped.then(() => r(false)); });
+  return go;
+}
+// "How to play" from the start screen: the demo starts a round, so it can use the phone's speaker and sounds; ends in the round.
+function howToPlay() { D.seenDemo = 0; saveDevice(); startRound(); }
+
+// Join a family by its code. On a new phone with just one player in the family, that player is picked straight away.
+async function joinFamily(raw) {
+  const code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length < 6) throw new Error("That code looks too short. It is 8 letters and numbers.");
+  const r = await call("GET", "family/" + code); D.family = r.code; takePlayers(r.players); await sync(); saveDevice();
+  if (!D.active && D.players.length === 1) choose(D.players[0].id);
+  return r;
+}
+const INVITE = "https://testflight.apple.com/join/RAgQGfrs";
+
 /* ---------- a round ---------- */
 let noTapFailed = false;
 let R = null, T = null;   // R: engine round. T: this round's tally for the screen.
@@ -338,6 +379,7 @@ async function startRound() {
     try { await opening; } catch (e) { dbg("could not open ears", String((e && e.name) || e)); closeEars(); T.voice = false; setSay("", "No microphone this time", "A grown-up can tap instead."); drawFoot(); await wait(1500); }
     if (T.voice) ears.onDown = () => { if (!R || document.querySelector(".sheet")) return; dbg("asked for a tap to keep listening"); sheet(h("div", null, h("h1", null, "Listening stopped"), h("button", { class: "play", onclick: () => { closeSheet(); recoverEars(); } }, "Keep going"))); };
   }
+  if (!D.seenDemo) { D.seenDemo = 1; saveDevice(); if (!(await demo()) || !R || T.stop) { if (R) { R = null; closeEars(); home(); } return; } playScreen(); drawFoot(); }
   await wait(500);
   while (R && !T.stop && R.i < ROUND) {
     const card = pick(S, R); if (!card) break;
@@ -564,6 +606,7 @@ function home() {
       h("div", null, h("b", { id: "tally" }, at), h("span", null, at === 1 ? "step climbed" : "steps climbed")),
       h("div", { class: "sch" }, h("b", null, schoolNow()), h("span", null, "school words"))),
     h("button", { class: "play", id: "play", onclick: startRound }, "Play"),
+    h("button", { class: "ghost", style: "width:auto;align-self:center", onclick: howToPlay }, "How to play"),
     h("div", { class: "muted small", style: "text-align:center" }, streak + SHORT));
   m.show(at);
   if (D.family) sync().then(ok => { if (ok && app.className === "mtn" && document.getElementById("play") && !document.querySelector(".sheet") && stepsNow() !== at) home(); });
@@ -577,9 +620,19 @@ function who() {
     h("div", { class: "logo", style: "font-size:40px" }, "Who’s", h("b", null, "playing?")),
     h("div", { class: "names" }, D.players.map(p => h("button", { class: "pick", onclick: () => { choose(p.id); home(); } }, p.name))),
     h("div", { class: "newp" }, input, h("button", { class: "ghost", style: "width:auto", onclick: add }, D.players.length ? "Add" : "Start")),
-    D.family ? null : h("p", { class: "muted small", style: "max-width:300px" }, "Already playing on another phone? Open Settings there for the family code, then join it from Settings here."),
+    D.family ? null : joinHere(),
     h("div", { class: "ver" }, SHORT));
   pullFamily().then(() => { if (app.className === "home" && document.getElementById("newname") && !document.getElementById("newname").value && !document.querySelector(".sheet")) { const names = document.querySelector(".names"); if (names && names.children.length !== D.players.length) who(); } });
+}
+// On the "Who's playing?" screen of a phone not yet in the family: type the family code here, nothing to find in Settings.
+function joinHere() {
+  const box = h("div", { class: "fam", style: "max-width:320px;width:100%" });
+  const input = h("input", { type: "text", maxlength: "9", placeholder: "Family code", autocomplete: "off", autocapitalize: "characters" }), msg = h("p", { class: "small muted" }, "");
+  const join = async () => { msg.textContent = "Joining…"; try { await joinFamily(input.value); me() ? home() : who(); } catch (e) { msg.textContent = e.message; } };
+  input.addEventListener("keydown", e => { if (e.key === "Enter") join(); });
+  box.append(h("p", { class: "small" }, "Got a family code? Type it here, and the player carries on from where they are."), h("div", { class: "newp" }, input, h("button", { class: "ghost", style: "width:auto", onclick: join }, "Join")), msg);
+  checkNet().then(ok => { if (!ok) box.remove(); });
+  return box;
 }
 function playScreen() {
   put("",
@@ -610,13 +663,16 @@ function familyBox() {
     if (net.ok === null) { box.append(h("p", { class: "small muted" }, "Checking…")); checkNet().then(draw); return; }
     if (!net.ok) { box.append(h("p", { class: "small muted" }, "Family sync is not switched on for this copy of the game yet. Progress stays on this phone.")); return; }
     if (D.family) {
-      box.append(h("p", { class: "small" }, "This phone is in a family. To add another phone, open Settings there and join with this code:"), h("p", { class: "code" }, D.family.slice(0, 4) + " " + D.family.slice(4)),
+      const code = D.family.slice(0, 4) + " " + D.family.slice(4);
+      const invite = "Word Burn, the reading game: 1) Install TestFlight from the App Store. 2) Open this link on your phone and install Word Burn: " + INVITE + " 3) Open the game and type the family code " + code + " where it asks.";
+      box.append(h("p", { class: "small" }, "This phone is in a family. To add another phone, type this code on its first screen:"), h("p", { class: "code" }, code),
+        h("button", { class: "ghost", onclick: async e => { const b = e.currentTarget; try { if (navigator.share) await navigator.share({ text: invite }); else { await navigator.clipboard.writeText(invite); b.textContent = "Copied. Paste it into a message."; } } catch (x) { try { await navigator.clipboard.writeText(invite); b.textContent = "Copied. Paste it into a message."; } catch (y) {} } } }, "Send the invite to family"),
         h("p", { class: "small muted" }, net.note || "Anyone with the code can see and change these players, so keep it in the family."),
         h("button", { class: "ghost", onclick: () => { D.family = null; saveDevice(); draw(); } }, "Take this phone out of the family"));
       return;
     }
     const input = h("input", { type: "text", maxlength: "9", placeholder: "Family code", autocomplete: "off", autocapitalize: "characters" }), msg = h("p", { class: "small muted" }, "");
-    const join = async () => { const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); msg.textContent = "Joining…"; try { const r = await call("GET", "family/" + code); D.family = r.code; takePlayers(r.players); await sync(); draw(); } catch (e) { msg.textContent = e.message; } };
+    const join = async () => { msg.textContent = "Joining…"; try { await joinFamily(input.value); draw(); } catch (e) { msg.textContent = e.message; } };
     const start = async () => { msg.textContent = "Starting…"; try { const r = await call("POST", "family"); D.family = r.code; saveDevice(); for (const p of D.players) { const keep = D.active; D.active = p.id; S = loadState(p.id); await sync(); D.active = keep; } if (D.active) S = loadState(D.active); saveDevice(); draw(); } catch (e) { msg.textContent = e.message; } };
     box.append(h("p", { class: "small" }, "A family code lets the same player carry on from any phone."),
       h("button", { class: "ghost", onclick: start }, "Start a family from this phone"),
