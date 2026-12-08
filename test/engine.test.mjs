@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALLKEYS, RANK, fresh, grade, pick, apply, newRound, matches, instantMs, counts, IV, ROUND, mergeState, cleanState, mood, alike, hears, learn, judge, band, playDay, day, TRUST } from "../public/engine.js";
+import { ALLKEYS, RANK, fresh, grade, pick, apply, newRound, matches, instantMs, counts, IV, ROUND, mergeState, cleanState, mood, alike, hears, learn, judge, drawnOut, band, playDay, day, TRUST } from "../public/engine.js";
 
 test("the word sets load, with duplicates removed", () => { assert.equal(ALLKEYS.length, 707); assert.equal(RANK.get("the"), 0); });
 
@@ -204,3 +204,9 @@ test("play days: a word due in 3 days waits for 3 days of play, however far apar
   assert.equal(mergeState(Object.assign(fresh(), { pd: 3 }), Object.assign(fresh(), { pd: 7 })).pd, 7);
 });
 
+
+test("a drawn-out read is slow; fluent reads of Asa's first v26 rounds are not", () => {
+  assert.equal(drawnOut("controversy", 1950), true, "sounded out inside one word");
+  for (const [w, ms] of [["stomach", 990], ["you're", 810], ["never", 690], ["so", 780], ["I", 660], ["controversy", 1200]]) assert.equal(drawnOut(w, ms), false, w);
+  assert.equal(drawnOut("so", undefined), false, "no timing: not judged");
+});

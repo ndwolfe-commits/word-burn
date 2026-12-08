@@ -1,10 +1,10 @@
 // Word Burn: the screen, the voice and the fireworks. The rules of the game live in engine.js.
-import { LISTS, SCHOOL, ALLKEYS, ROUND, NOISE_MS, fresh, matches, hears, judge, learn, instantMs, pick, apply, newRound, counts, band, mergeState, cleanState, playDay } from "./engine.js";
+import { LISTS, SCHOOL, ALLKEYS, ROUND, NOISE_MS, fresh, matches, hears, judge, drawnOut, learn, instantMs, pick, apply, newRound, counts, band, mergeState, cleanState, playDay } from "./engine.js";
 import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v26";
+const SHORT = "v27";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -284,11 +284,13 @@ function listen(key, t0, floor, limitMs = 6000) {
       if (now - t0 > NOISE_MS && v > low) { if (!seg) seg = now; if (v > line) { if (!high) high = now; if (now - high >= 30) { onset = seg - t0; dbg("voice started", Math.round(onset)); clearTimeout(giveUp); giveUp = setTimeout(() => end(found || (heard ? { right: false, onset, heard } : { unheard: true, voice: onset != null })), 3200); } } else high = 0; }
       else { high = 0; seg = 0; }
     };
-    // When the right word began, from the phone's word timings: the last time the word itself appears in the top guess.
+    // When the right word began and how long it took to say, from the phone's word timings (its first appearance in the top guess).
     const wordAt = segs => {
       if (!segs || !segs.length) return null;
-      let at = null; for (const x of segs) if (hears(S, String(x[0]), key) === "exact" || hears(S, String(x[0]), key) === "own") { at = x[1] - performance.timeOrigin - t0; break; }
-      return at != null && at > 0 ? Math.round(at) : null;
+      for (const x of segs) if (hears(S, String(x[0]), key) === "exact" || hears(S, String(x[0]), key) === "own") {
+        const at = Math.round(x[1] - performance.timeOrigin - t0); return at > 0 ? { at, dur: Math.round(x[2]) } : null;
+      }
+      return null;
     };
     // Dictation keeps settling earlier words after the game has moved on, sometimes rewriting them into one phrase.
     // So a text counts for this word only if it names the word, or arrives after this word's voice has started.
@@ -378,12 +380,14 @@ async function playCard(card) {
       heard = r.heard || "";
       // Timed to the right word: if the phone says the word itself began later than the first sound (sounding out, a false
       // start), the later time counts.
-      rt = Math.max(r.onset || 0, r.wordAt || 0);
-      // Right but slow, so the word comes back: only a lower guess named it, the top guess had more than the word, the phone
-      // was only close, or the read was not timed.
-      const why = !r.right ? "" : r.lower ? "only a lower guess" : !r.clean ? "more than the word" : r.how === "close" ? "only close" : !rt ? "not timed" : "";
-      out = !r.right ? "miss" : !why && rt <= limit ? "fast" : "slow";
-      if (why) dbg("counted as slow: " + why);
+      rt = Math.max(r.onset || 0, (r.wordAt && r.wordAt.at) || 0);
+      // Only "close" (the phone heard a different word, like "whale" for "while"): said wrong, so a miss, and the word is spoken.
+      // Right but slow, so the word comes back: only a lower guess named it, the top guess had more than the word, the word was
+      // drawn out (sounded out inside one long word, like "con...tro...versy"), or the read was not timed.
+      const why = !r.right ? "" : r.lower ? "only a lower guess" : !r.clean ? "more than the word" : r.wordAt && drawnOut(card.key, r.wordAt.dur) ? "drawn out (" + r.wordAt.dur + " ms)" : !rt ? "not timed" : "";
+      out = !r.right || r.how === "close" ? "miss" : !why && rt <= limit ? "fast" : "slow";
+      if (r.right && r.how === "close") dbg("counted as a miss: only close");
+      else if (why) dbg("counted as slow: " + why);
     }
   } else {
     const tap = await new Promise(res => { T.tap = res; }); if (!R || T.stop) return;

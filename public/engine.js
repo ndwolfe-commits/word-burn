@@ -73,6 +73,9 @@ export function judge(S, texts, key) {
   }
   return { how, clean, lower: false };
 }
+// A read drawn out: the phone heard the word, but saying it took far longer than a fluent read of a word that long (sounding
+// it out inside one long word). From Asa's rounds on 8 Dec 2026: fluent reads took 0.4-1.0 s; "controversy" sounded out, 1.95 s.
+export const drawnOut = (key, ms) => Number.isFinite(ms) && ms > 700 + 80 * String(key).length;
 // After a miss the reader repeats the word just spoken to them. What the phone hears then is very likely this reader's way of saying it:
 // heard twice, it is accepted for this reader from then on.
 export function learn(S, key, heard) {
