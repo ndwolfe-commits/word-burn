@@ -4,7 +4,7 @@ import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v29";
+const SHORT = "v30";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -451,7 +451,9 @@ async function settle(card, out, rt, heard, soft) {
   save(); drawTop();
   cardEl.classList.add(out);
   if (out === "fast") {                                               // 1. right and instant: it burns
-    wordEl.className = "burn"; fireworks(true); sfx.fast(); setSay("fast", T.combo >= 3 ? T.combo + " in a row!" : "Burned!", rt ? secs(rt) : ""); await wait(750);
+    wordEl.className = "burn"; fireworks(true); sfx.fast();
+    if (card.kind === "summit") { setTimeout(() => { fireworks(true); sfx.done(); }, 450); setSay("fast", "🏔 Summit word!", "One of the hardest words in the game"); await wait(1100); }
+    else setSay("fast", T.combo >= 3 ? T.combo + " in a row!" : "Burned!", rt ? secs(rt) : ""); await wait(750);
   } else if (out === "slow") {                                        // 2. right, but not instant: it smoulders and comes back
     wordEl.className = "ember"; sfx.slow(); setSay("slow", "Right! But too slow to burn", rt ? "You took " + secs(rt) + ". Under " + secs(limit) + " and it burns." : "Say it the moment you see it."); await wait(1500); drawShelf();
   } else {                                                            // 3. a miss: show it, say it, and wait for a tap

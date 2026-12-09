@@ -4,6 +4,10 @@ import { LISTS, ALT, SCHOOL } from "./words.js";
 export const ALLKEYS = [];
 { const seen = new Set(); for (const l of LISTS) for (const w of l.words) if (!seen.has(w)) { seen.add(w); ALLKEYS.push(w); } }
 export const RANK = new Map(ALLKEYS.map((k, i) => [k, i]));
+// The school's rare spelling words come last ("the summit"). The edge-finding probes stay inside the reading lists; spelling
+// words come one per good round as a "summit" card, and one missed does not count against the comeback pile (8 Dec 2026).
+export const SPELL = new Set(ALLKEYS.filter(k => !LISTS.some(l => l.id !== "sp" && l.words.includes(k))));
+export const READ_N = ALLKEYS.length - SPELL.size;              // reading-list words; ranks below this
 const RANK_LOW = new Set(ALLKEYS.map(k => k.toLowerCase().replace(/[’']/g, "")));
 
 export const IV = [0, 0, 1, 3, 7, 16, 35, 90];   // days until the next check, by stage
@@ -138,7 +142,7 @@ export function newRound() { return { i: 0, last: {}, lastSide: -9, newCount: 0,
 export function mood(R) { const a = R.recent || []; if (a.length < 4) return "even"; const r = a.reduce((x, y) => x + y, 0) / a.length; return r >= 0.9 ? "up" : r < 0.67 ? "down" : "even"; }
 export function pick(S, R, today = today0(S), rand = Math.random) {
   const seenNow = k => k in R.last, age = k => (k in R.last ? R.last[k] : -99);
-  const side = ALLKEYS.filter(k => S.w[k] && S.w[k].s === 1);
+  const side = ALLKEYS.filter(k => S.w[k] && S.w[k].s === 1 && !SPELL.has(k));      // the comeback pile: spelling words come back only as summit cards
   const ready = side.filter(k => R.i - age(k) >= 3).sort((a, b) => age(a) - age(b));
   const m = mood(R);
   // A word the reader already owns, for a sure success: straight after a miss, and every other card on a bad day.
@@ -153,10 +157,17 @@ export function pick(S, R, today = today0(S), rand = Math.random) {
   const due = ALLKEYS.filter(k => S.w[k] && S.w[k].s >= 2 && S.w[k].d <= today && !seenNow(k)).sort((a, b) => S.w[a].d - S.w[b].d);
   let other = null;
   const unseenLeft = ALLKEYS.some(k => !S.w[k] && !seenNow(k)) && side.length < HARD_CAP;
+  const readLeft = ALLKEYS.some(k => !S.w[k] && !SPELL.has(k));   // reading-list words not yet met: until they are, spelling words only as summit cards
+  // One summit card a round, when the round is going well: a spelling word still to burn (one missed before first).
+  if (!R.summit && R.i >= 4 && R.i < ROUND - SPRINT && m === "up" && readLeft) {
+    const spell = [...SPELL].filter(k => !seenNow(k) && (!S.w[k] || S.w[k].s === 1));
+    const again = spell.filter(k => S.w[k]), first = again[0] || spell.find(k => !S.w[k]);
+    if (first) { R.summit = 1; return { key: first, kind: "summit" }; }
+  }
   if (due.length && (R.checks < MAX_CHECKS || !unseenLeft) && (R.i % 3 === 1 || !unseenLeft)) other = { key: due[0], kind: "check" };
   else if (side.length < HARD_CAP) {
     const held = k => side.some(x => alike(k, x)) || (R.prev != null && alike(k, R.prev));
-    const unseen = ALLKEYS.filter(k => !S.w[k] && !seenNow(k) && !held(k));
+    const unseen = ALLKEYS.filter(k => !S.w[k] && !seenNow(k) && !held(k) && (!SPELL.has(k) || !readLeft));
     if (unseen.length) {
       // Words of four letters or more carry the game. The very short ones ("I", "the") are swept up in a quick run at the end of each round.
       const long = unseen.filter(k => k.length >= 4), tiny = unseen.filter(k => k.length < 4);
@@ -165,7 +176,8 @@ export function pick(S, R, today = today0(S), rand = Math.random) {
         // While still looking for the reader's edge, or when the round is going very well: easy, probe, easy, probe. Otherwise: easy, easy, probe. On a bad day: no probes.
         const probeTurn = m !== "down" && (S.found && m !== "up" ? R.newCount % 3 === 2 : R.newCount % 2 === 1) && side.length < CAP;
         // A reader who has not stumbled by the top of the list is probed from the top down.
-        const ahead = long.find(k => RANK.get(k) >= S.level) || (S.found ? null : long[long.length - 1]);
+        const readLong = long.filter(k => !SPELL.has(k));
+        const ahead = readLong.find(k => RANK.get(k) >= S.level) || (S.found ? null : readLong[readLong.length - 1]);
         other = probeTurn && ahead && ahead !== long[0] ? { key: ahead, kind: "probe" } : { key: long[0], kind: "easy" };
       }
     }
@@ -182,7 +194,7 @@ export function apply(S, R, card, out, rt, today = today0(S), soft = false) {
   const g = grade(S, card.key, out, rt, today, soft), rank = RANK.get(card.key);
   if (card.kind === "probe") {                                       // search for the reader's edge: leap further after each hit, halve the leap after a stumble
     const step = S.step || 40;
-    if (out === "fast") { S.level = Math.min(ALLKEYS.length, rank + step); S.step = Math.min(160, step * 2); }
+    if (out === "fast") { S.level = Math.min(READ_N, rank + step); S.step = Math.min(160, step * 2); }
     else { S.level = out === "slow" ? rank + 5 : Math.max(0, rank - Math.round(step / 2)); S.step = Math.max(10, Math.round(step / 2)); S.found = 1; }
   }
   else if (card.kind === "easy" && rank >= S.level) S.level = rank + 1;

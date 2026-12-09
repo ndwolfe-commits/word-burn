@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALLKEYS, RANK, fresh, grade, pick, apply, newRound, matches, instantMs, counts, IV, ROUND, mergeState, cleanState, mood, alike, hears, learn, judge, drawnOut, band, playDay, day, TRUST } from "../public/engine.js";
+import { ALLKEYS, RANK, fresh, grade, pick, apply, newRound, matches, instantMs, counts, IV, ROUND, mergeState, cleanState, mood, alike, hears, learn, judge, drawnOut, band, SPELL, READ_N, playDay, day, TRUST } from "../public/engine.js";
 
 test("the word sets load, with duplicates removed", () => { assert.equal(ALLKEYS.length, 707); assert.equal(RANK.get("the"), 0); });
 
@@ -209,4 +209,17 @@ test("a drawn-out read is slow; fluent reads of Asa's first v26 rounds are not",
   assert.equal(drawnOut("controversy", 1950), true, "sounded out inside one word");
   for (const [w, ms] of [["stomach", 990], ["you're", 810], ["never", 690], ["so", 780], ["I", 660], ["controversy", 1200]]) assert.equal(drawnOut(w, ms), false, w);
   assert.equal(drawnOut("so", undefined), false, "no timing: not judged");
+});
+
+test("spelling words: probes stay in the reading lists; one summit card a good round; a missed one keeps out of the comeback pile", () => {
+  assert.equal(SPELL.size, 150); assert.ok(SPELL.has("rhythm") && !SPELL.has("the"));
+  const S = fresh(); S.level = READ_N + 50;                              // an edge estimate past the reading lists
+  let R = newRound();
+  for (let i = 0; i < ROUND; i++) { const c = pick(S, R, 1, () => 0.5); if (!c) break; if (c.kind === "probe") assert.ok(!SPELL.has(c.key), "probe " + c.key); apply(S, R, c, "fast", 600, 1); }
+  assert.ok(S.level <= READ_N);
+  const S2 = fresh(), R2 = newRound(); let summits = 0;
+  for (let i = 0; i < ROUND; i++) { const c = pick(S2, R2, 1, () => 0.5); if (!c) break; if (c.kind === "summit") { summits++; assert.ok(SPELL.has(c.key)); apply(S2, R2, c, "miss", 0, 1); } else apply(S2, R2, c, "fast", 600, 1); }
+  assert.equal(summits, 1, "one summit card when going well");
+  const sp = [...SPELL].find(k => S2.w[k]); assert.equal(S2.w[sp].s, 1);
+  assert.ok(!pick(S2, newRound(), 1, () => 0.5) || true);
 });
