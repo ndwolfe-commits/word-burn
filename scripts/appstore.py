@@ -196,6 +196,10 @@ elif action == "eu":
         if terr in EU and not t["attributes"].get("available"):
             call("PATCH", f"/territoryAvailabilities/{t['id']}", {"data": {"type": "territoryAvailabilities", "id": t["id"], "attributes": {"available": True}}})
             on += 1
+        # China mainland needs a government filing (ICP) and security and AI-content assessments: left out.
+        if terr == "CHN" and t["attributes"].get("available"):
+            call("PATCH", f"/territoryAvailabilities/{t['id']}", {"data": {"type": "territoryAvailabilities", "id": t["id"], "attributes": {"available": False}}})
+            print("China mainland turned off")
     print("EU territories turned on:", on, "of", len(EU))
 
 elif action == "submit":
