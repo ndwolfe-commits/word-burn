@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "status, prepare, shots or submit"
+        description: "status, prepare, shots, eu or submit"
         required: true
         default: status
 jobs:

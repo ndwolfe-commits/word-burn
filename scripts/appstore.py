@@ -6,6 +6,7 @@ Usage: python3 scripts/appstore.py <action>
             content rights, price (free), availability (every territory except the EU until the EU trader question is
             answered on the website), review contact and notes
   shots     upload docs/appstore/*.png as the 6.9-inch iPhone screenshots (replaces what is there)
+  eu        turn on the EU territories (after the EU trader question is answered on the website)
   submit    attach the newest processed 1.0 build and send the version to App Review
 Apple does not allow the App Privacy answers or the EU trader status through this API: they are set on the website.
 Reads ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 from the environment.
@@ -180,6 +181,21 @@ elif action == "shots":
         call("PATCH", f"/appScreenshots/{sh['id']}", {"data": {"type": "appScreenshots", "id": sh["id"],
              "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
         print("Uploaded", name)
+
+elif action == "eu":
+    # Turn on the EU territories once the EU trader question is answered on the website.
+    av = call("GET", f"/apps/{APP}/appAvailabilityV2")["data"]
+    tas, nxt = [], f"/appAvailabilities/{av['id']}/territoryAvailabilities?limit=200&include=territory"
+    while nxt:
+        r = call("GET", nxt, base="https://api.appstoreconnect.apple.com/v2")
+        tas += r["data"]; nxt = (r.get("links") or {}).get("next", "").replace("https://api.appstoreconnect.apple.com/v2", "") or None
+    on = 0
+    for t in tas:
+        terr = t["relationships"]["territory"]["data"]["id"]
+        if terr in EU and not t["attributes"].get("available"):
+            call("PATCH", f"/territoryAvailabilities/{t['id']}", {"data": {"type": "territoryAvailabilities", "id": t["id"], "attributes": {"available": True}}})
+            on += 1
+    print("EU territories turned on:", on, "of", len(EU))
 
 elif action == "submit":
     v, _ = version()
