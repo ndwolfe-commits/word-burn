@@ -110,11 +110,16 @@ elif action == "prepare":
          "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": L["category"]}}}}})
     print("Subtitle, privacy URL and category written")
     age = call("GET", f"/appInfos/{info['id']}/ageRatingDeclaration")["data"]
+    # Every question answered "none" or "no". Apple's list changes, so each is tried as a level first, then as yes/no.
     skip = ("kidsAgeBand", "ageRatingOverride", "koreaAgeRatingOverride", "ageRatingOverrideV2", "developerAgeRatingInfoUrl")
-    want = {k: (False if isinstance(val, bool) else "NONE") for k, val in age["attributes"].items() if k not in skip and isinstance(val, (bool, str))}
-    print("Age rating questions with no answer yet (left for now):", [k for k, val in age["attributes"].items() if val is None and k not in skip])
-    r = call("PATCH", f"/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": want}}, ok_fail=True)
-    print("Age rating answered (all none)" if r else "Age rating NOT written; answers tried: " + json.dumps(want))
+    bad = []
+    for k, val in age["attributes"].items():
+        if k in skip or val in ("NONE", False): continue
+        for answer in (["NONE", False] if not isinstance(val, bool) else [False]):
+            r = call("PATCH", f"/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": {k: answer}}}, ok_fail=True)
+            if r is not None: break
+        else: bad.append(k)
+    print("Age rating answered (all none/no)" + (", except " + ", ".join(bad) if bad else ""))
     call("PATCH", f"/apps/{APP}", {"data": {"type": "apps", "id": APP, "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
     print("Content rights answered")
     if not (call("GET", f"/apps/{APP}/appPriceSchedule", ok_fail=True) or {}).get("data"):
