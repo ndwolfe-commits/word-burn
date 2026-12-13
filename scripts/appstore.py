@@ -110,16 +110,24 @@ elif action == "prepare":
          "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": L["category"]}}}}})
     print("Subtitle, privacy URL and category written")
     age = call("GET", f"/appInfos/{info['id']}/ageRatingDeclaration")["data"]
-    # Every question answered "none" or "no". Apple's list changes, so each is tried as a level first, then as yes/no.
-    skip = ("kidsAgeBand", "ageRatingOverride", "koreaAgeRatingOverride", "ageRatingOverrideV2", "developerAgeRatingInfoUrl")
-    bad = []
-    for k, val in age["attributes"].items():
-        if k in skip or val in ("NONE", False): continue
-        for answer in (["NONE", False] if not isinstance(val, bool) else [False]):
-            r = call("PATCH", f"/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": {k: answer}}}, ok_fail=True)
-            if r is not None: break
-        else: bad.append(k)
-    print("Age rating answered (all none/no)" + (", except " + ", ".join(bad) if bad else ""))
+    # Every question answered "none" or "no", all in one go (Apple wants the full set together). Apple's list and types
+    # change, so the answers are corrected from Apple's own complaints: wrong type, or a question missing.
+    import re
+    skip = {"kidsAgeBand", "ageRatingOverride", "koreaAgeRatingOverride", "ageRatingOverrideV2", "developerAgeRatingInfoUrl", "gracRatingClassificationNumber"}
+    want = {k: (False if isinstance(val, bool) else "NONE") for k, val in age["attributes"].items() if k not in skip}
+    for attempt in range(60):
+        req = urllib.request.Request(f"https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/{age['id']}", method="PATCH",
+              data=json.dumps({"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": want}}).encode(),
+              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req).read(); print("Age rating answered (all none/no):", json.dumps(want)); break
+        except urllib.error.HTTPError as e:
+            err = e.read().decode()
+            m = re.search(r"attribute '(\w+)'\. Expected a (BOOLEAN|STRING)", err)
+            n = re.search(r"value for the attribute '(\w+)'", err)
+            if m: want[m.group(1)] = False if m.group(2) == "BOOLEAN" else "NONE"
+            elif n: want[n.group(1)] = "NONE"
+            else: print("Age rating NOT written:", err[:800]); break
     call("PATCH", f"/apps/{APP}", {"data": {"type": "apps", "id": APP, "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
     print("Content rights answered")
     if not (call("GET", f"/apps/{APP}/appPriceSchedule", ok_fail=True) or {}).get("data"):
