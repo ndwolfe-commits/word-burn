@@ -1,0 +1,21 @@
+{
+  "name": "Word Burn",
+  "subtitle": "Read it fast, watch it burn",
+  "privacyPolicyUrl": "https://word-burn.ndwolfe.workers.dev/privacy.html",
+  "supportUrl": "https://word-burn.ndwolfe.workers.dev/support.html",
+  "marketingUrl": "",
+  "copyright": "2026 Nathan Wolfe",
+  "category": "EDUCATION",
+  "promotionalText": "Sight-word practice that listens: read the word out loud, fast, and watch it burn.",
+  "description": "Word Burn turns sight-word practice into a climb up a mountain.\n\nA word appears and you read it out loud. The phone listens and times you. Read it right and fast, and it burns up in fireworks and you climb a step. Read it slowly, and it comes back later for another go. Get it wrong, and the phone says it for you, you say it back, and it keeps coming back until it sticks.\n\n- About 700 of the most useful words in English, starting with the commonest\n- Hears which word was read and how quickly; on most iPhones the listening stays on the phone\n- Hard words come back more often; known words come back to be checked after 1, 3 and 7 days of play\n- Rounds get easier on a hard day and a little harder on a good one\n- A 25-second demonstration shows how to play\n- A mode where a grown-up taps Got it or Not yet, for when listening isn't possible\n- Family sync: one family code, and a player carries on from any phone in the family\n\nNo ads, no accounts, no tracking.",
+  "keywords": "sight words,reading,read aloud,fluency,dyslexia,phonics,spelling,word game,literacy,high frequency",
+  "review": {
+    "contactFirstName": "Nathan",
+    "contactLastName": "Wolfe",
+    "contactPhone": "+447960679931",
+    "contactEmail": "ndwolfe@gmail.com",
+    "demoAccountRequired": false,
+    "notes": "No sign-in is needed. Open the app, type any name for the player, tap Play and read the words aloud; the first round starts with a short demonstration. The microphone and speech recognition are used only to hear which word was read and how quickly; speech recognition runs on the device where the phone supports it, and no sound is recorded or stored. If you cannot speak aloud, open Settings (gear icon) and choose 'A grown-up taps' to play by tapping. Family sync in Settings is optional: it stores players' first names and progress on the developer's server under a family code; nothing else."
+  },
+  "screenshots": ["1-home.png", "2-word.png", "3-burn.png", "4-slow.png", "5-miss.png"]
+}

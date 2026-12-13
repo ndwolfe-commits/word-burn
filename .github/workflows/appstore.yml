@@ -1,0 +1,23 @@
+# The App Store listing and submission. Started by hand or by Claude: Actions, App Store, Run workflow.
+name: App Store
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "status, prepare, shots or submit"
+        required: true
+        default: status
+jobs:
+  appstore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Talk to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m pip install --quiet pyjwt cryptography
+          python3 scripts/appstore.py "${{ inputs.action }}"
