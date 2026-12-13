@@ -117,6 +117,16 @@ Next build (one TestFlight build, then beta review). The owner changed the order
 5. Family sync (one family code per phone), so a player is the same on any phone. **App side done; waiting on Cloudflare.** Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub secrets; then the address goes in `data/store-url.txt`.
 6. Submit for TestFlight beta review; share the public link with family. **Build 10 submitted 6 Dec 2026** (Waiting for review). Public link: https://testflight.apple.com/join/RAgQGfrs (group "Friends", limit 10; works once approved). Tooling: `scripts/beta.py` and the "TestFlight outside testers" workflow (status, setup, info, submit, link), copied from Senet; test information in `docs/beta-info.json`.
 
+## App Store (13 Dec 2026)
+
+Version 1.0 (build 16, game v30) submitted to App Store review on 13 Dec 2026: Waiting for Review.
+- Listing in `docs/appstore/listing.json` (name "Word Burn", Education, free); screenshots `docs/appstore/*.png` (from the web build, 1320x2868); privacy and help pages `public/privacy.html`, `public/support.html` (live on the Cloudflare site).
+- `scripts/appstore.py` and the "App Store" workflow: status, prepare, shots, eu, submit.
+- Set on the website (Apple allows no API): App Privacy (name and gameplay content, app functionality, linked, no tracking; published) and the EU trader status (non-trader).
+- Available everywhere except China mainland (needs a government ICP filing plus security and AI-content assessments).
+- Age rating 4+; not in the Kids category (so no "for kids" wording in the listing).
+- A leftover empty draft submission from a first, blocked attempt sits in App Store Connect; harmless.
+
 ## v30 (9 Dec 2026): spelling words as summit cards
 
 Probes had leapt past the reading lists into the school spelling words (Asa met "possession", "controversy", "peculiar"), which made the edge estimate noisy and filled the comeback pile. Owner's choice (9 Dec): keep a taste of the summit without the drag.
