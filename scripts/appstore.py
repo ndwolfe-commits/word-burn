@@ -131,7 +131,8 @@ elif action == "prepare":
             else: print("Age rating NOT written:", err[:800]); break
     call("PATCH", f"/apps/{APP}", {"data": {"type": "apps", "id": APP, "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
     print("Content rights answered")
-    if not (call("GET", f"/apps/{APP}/appPriceSchedule", ok_fail=True) or {}).get("data"):
+    ps = call("GET", f"/apps/{APP}/appPriceSchedule/manualPrices?limit=1", ok_fail=True)
+    if not (ps or {}).get("data") or "price" in sys.argv[2:]:
         pts = call("GET", f"/apps/{APP}/appPricePoints?filter[territory]=USA&limit=200")["data"]
         free = next(p for p in pts if float(p["attributes"]["customerPrice"]) == 0)
         call("POST", "/appPriceSchedules", {"data": {"type": "appPriceSchedules", "relationships": {
