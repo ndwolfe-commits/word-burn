@@ -4,7 +4,7 @@ import { voiceStart } from "./hearing.js";
 import { SUMMIT, W as MW, nextStop, trail, scene, walkPlan, gemSteps, gemsMarkup, climberAt } from "./mountain.js";
 
 const BUILD = "dev";
-const SHORT = "v30";
+const SHORT = "v31";
 const VERSION = "game " + SHORT + " (" + BUILD + ")";
 const OLDKEY = "wb.game.v1", SETKEY = "wb.settings.v1", DEVKEY = "wb.device.v2", stateKey = id => "wb.state." + id;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -41,25 +41,27 @@ async function call(method, path, body) {
   if (!API) throw new Error("Family sync is not switched on for this copy.");
   const r = await fetch(API + path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
   const data = (r.headers.get("content-type") || "").includes("json") ? await r.json() : null;
-  if (!r.ok || !data) throw new Error((data && data.error) || "The family store did not answer.");
+  if (!r.ok || !data) { const e = new Error((data && data.error) || "The family store did not answer."); e.status = r.status; throw e; }
   return data;
 }
 async function checkNet() { try { net.ok = !!(await call("GET", "health")).ok; } catch (e) { net.ok = false; } return net.ok; }
-function takePlayers(list) { for (const p of list || []) { const mine = D.players.find(x => x.id === p.id); if (mine) mine.name = p.name; else D.players.push({ id: p.id, name: p.name }); } saveDevice(); }
+// A player removed on any phone: gone from this one too, with its progress.
+function dropPlayer(id) { D.players = D.players.filter(p => p.id !== id); try { localStorage.removeItem(stateKey(id)); } catch (e) {} if (D.active === id) { D.active = null; S = fresh(); } saveDevice(); }
+function takePlayers(list, gone) { for (const id of gone || []) if (D.players.some(p => p.id === id)) dropPlayer(id); for (const p of list || []) { const mine = D.players.find(x => x.id === p.id); if (mine) mine.name = p.name; else D.players.push({ id: p.id, name: p.name }); } saveDevice(); }
 // Send this player's progress up and take back the joined result. Quietly does nothing when there is no family.
 async function sync() {
   const p = me(); if (!D.family || !p || net.busy || net.ok === false) return false;
   net.busy = true;
   try {
     const sent = D.active, r = await call("PUT", "family/" + D.family + "/players/" + p.id, { name: p.name, state: S });
-    takePlayers(r.players);
+    takePlayers(r.players, r.gone);
     const joined = cleanState(r.state);
     if (joined && D.active === sent && !R) { S = cleanState(mergeState(S, joined)) || S; store.set(stateKey(sent), S); }
     net.note = "Saved to the family a moment ago."; return true;
-  } catch (e) { net.note = "Could not reach the family store: " + e.message; return false; }
+  } catch (e) { if (e.status === 410) { dropPlayer(D.active); net.note = ""; return false; } net.note = "Could not reach the family store: " + e.message; return false; }
   finally { net.busy = false; }
 }
-async function pullFamily() { if (!D.family) return; try { takePlayers((await call("GET", "family/" + D.family)).players); } catch (e) {} }
+async function pullFamily() { if (!D.family) return; try { const r = await call("GET", "family/" + D.family); takePlayers(r.players, r.gone); } catch (e) {} }
 
 // A plain record of the last game: what was shown, what the phone heard, and anything the microphone or dictation did.
 const DBG = []; let dbg0 = performance.now();
@@ -353,7 +355,7 @@ function howToPlay() { D.seenDemo = 0; saveDevice(); startRound(); }
 async function joinFamily(raw) {
   const code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length < 6) throw new Error("That code looks too short. It is 8 letters and numbers.");
-  const r = await call("GET", "family/" + code); D.family = r.code; takePlayers(r.players); await sync(); saveDevice();
+  const r = await call("GET", "family/" + code); D.family = r.code; takePlayers(r.players, r.gone); await sync(); saveDevice();
   if (!D.active && D.players.length === 1) choose(D.players[0].id);
   return r;
 }
@@ -427,7 +429,10 @@ async function playCard(card) {
       // Right but slow, so the word comes back: only a lower guess named it, the top guess had more than the word, the word was
       // drawn out (sounded out inside one long word, like "con...tro...versy"), or the read was not timed.
       const why = !r.right ? "" : r.lower ? "only a lower guess" : !r.clean ? "more than the word" : r.wordAt && drawnOut(card.key, r.wordAt.dur) ? "drawn out (" + r.wordAt.dur + " ms)" : !rt ? "not timed" : "";
+      // "alike" (the phone heard the sound-alike partner, "then" for "than"): the read stands on a soft pass, back the next day.
       out = !r.right || r.how === "close" ? "miss" : !why && rt <= limit ? "fast" : "slow";
+      soft = r.right && r.how === "alike";
+      if (soft) dbg("soft pass: heard the sound-alike partner");
       if (r.right && r.how === "close") dbg("counted as a miss: only close");
       else if (why) dbg("counted as slow: " + why);
     }
@@ -687,6 +692,14 @@ function grownUps() {
   const opt = (k, v, label) => h("button", { "aria-pressed": String(P[k] === v), onclick: setP(k, v) }, label);
   let armed = false;
   const reset = me() ? h("button", { class: "danger", onclick: () => { if (!armed) { armed = true; reset.textContent = "Tap again to wipe " + me().name + "’s progress"; return; } const g = (S.gen | 0) + 1; S = fresh(); S.gen = g; save(); sync(); closeSheet(); home(); } }, "Reset " + me().name + "’s progress") : null;
+  // Remove a player altogether: from this phone, and from every phone in the family. Two taps, like the reset.
+  let armedOut = false;
+  const removeBtn = me() ? h("button", { class: "danger", onclick: async () => {
+    const p = me(); if (!p) return;
+    if (!armedOut) { armedOut = true; removeBtn.textContent = "Tap again to remove " + p.name + (D.family ? " from every family phone" : ""); return; }
+    if (D.family) { try { await call("DELETE", "family/" + D.family + "/players/" + p.id); } catch (e) { removeBtn.textContent = "Could not reach the family store. Try again when online."; armedOut = false; return; } }
+    dropPlayer(p.id); closeSheet(); who();
+  } }, "Remove " + me().name) : null;
   const side = ALLKEYS.filter(k => band(S, k) === "side");
   sheet(h("div", null,
     h("div", { class: "row spread" }, h("h1", null, "Settings"), h("button", { class: "icon", "aria-label": "Close", onclick: () => { closeSheet(); home(); } }, "✕")),
@@ -701,11 +714,11 @@ function grownUps() {
     h("h2", null, "Sounds"), h("div", { class: "seg" }, opt("sound", true, "On"), opt("sound", false, "Off")),
     h("h2", null, "How it works"),
     h("p", { class: "small" }, "A word read right and instantly burns. Instant is set from the reader’s own speed, currently within " + secs(instantMs(S)) + (S.rt.length < 6 ? " (a starting value until it has timed a few reads)" : "") + "."),
-    h("p", { class: "small" }, "Right but slow, or wrong, and the word comes back every few cards until it gets three instant reads in a row. After a miss the phone says the word and asks for it back. Burned words get one check a week later. It tries a harder word every third new card to find the reader’s edge."),
+    h("p", { class: "small" }, "Right but slow, or wrong, and the word comes back a few cards later (at most twice in one round) until it gets three instant reads in a row. A few words the phone mixes up (than and then, will and well) count when the phone hears the other one, and get checked again the next day. After a miss the phone says the word and asks for it back. Burned words get one check a week later. It tries a harder word every third new card to find the reader’s edge."),
     h("p", { class: "small" }, "The voice never leaves the phone. With a family code, the player’s name and which words they have read are stored online so other phones can pick them up."),
-    h("button", { class: "ghost", onclick: async e => { const b = e.currentTarget, games = [...(store.get("wb.debug.old") || []), store.get("wb.debug") || []]; try { await navigator.clipboard.writeText("Word Burn " + VERSION + "\n" + games.map((g, i) => "--- game " + (i + 1) + " of " + games.length + " ---\n" + g.join("\n")).join("\n")); b.textContent = "Copied. Paste it to Claude."; } catch (x) { b.textContent = "Could not copy."; } } }, "Copy the last games’ record for Claude"),
+    h("button", { class: "ghost", onclick: async e => { const b = e.currentTarget, games = [...(store.get("wb.debug.old") || []), store.get("wb.debug") || []]; try { await navigator.clipboard.writeText("Word Burn " + VERSION + "\n" + games.map((g, i) => "--- game " + (i + 1) + " of " + games.length + " ---\n" + g.join("\n")).join("\n")); b.textContent = "Copied."; } catch (x) { b.textContent = "Could not copy."; } } }, "Copy the last games’ record"),
     h("p", { class: "small muted" }, VERSION + " · ", h("a", { href: "test.html" }, "microphone test")),
-    reset));
+    reset, removeBtn));
 }
 home();
 checkNet().then(ok => { if (ok && D.family) pullFamily(); });

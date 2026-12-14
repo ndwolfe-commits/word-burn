@@ -5,7 +5,7 @@ import { fresh, grade } from "../public/engine.js";
 
 function world() {
   const store = new Map();
-  const env = { WB_KV: { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); } }, ASSETS: { fetch: async () => new Response("page") } };
+  const env = { WB_KV: { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); } }, ASSETS: { fetch: async () => new Response("page") } };
   const call = async (method, path, body) => { const r = await worker.fetch(new Request("https://x.test" + path, { method, body: body ? JSON.stringify(body) : undefined }), env); return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text() }; };
   return { store, call };
 }
@@ -55,8 +55,20 @@ test("the build fingerprints the scripts and the page loads whichever version.js
 });
 
 test("the iPhone app's page can reach the store from its own address", async () => {
-  const store = new Map(), env = { WB_KV: { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); } }, ASSETS: { fetch: async () => new Response("page") } };
+  const store = new Map(), env = { WB_KV: { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); } }, ASSETS: { fetch: async () => new Response("page") } };
   const pre = await worker.fetch(new Request("https://x.test/api/family/ABCDEFGH/players/abc12345", { method: "OPTIONS", headers: { origin: "wordburn://game", "access-control-request-method": "PUT" } }), env);
   assert.equal(pre.status, 204); assert.equal(pre.headers.get("access-control-allow-origin"), "*"); assert.match(pre.headers.get("access-control-allow-methods"), /PUT/);
   const r = await worker.fetch(new Request("https://x.test/api/health"), env); assert.equal(r.headers.get("access-control-allow-origin"), "*");
+});
+
+test("a removed player leaves the family, its progress goes, and an old phone cannot bring it back", async () => {
+  const { call, store } = world(); const code = (await call("POST", "/api/family")).body.code;
+  await call("PUT", `/api/family/${code}/players/abc12345`, { name: "Test", state: fresh() });
+  await call("PUT", `/api/family/${code}/players/kid00001`, { name: "Kid", state: fresh() });
+  const del = await call("DELETE", `/api/family/${code}/players/abc12345`);
+  assert.equal(del.status, 200); assert.deepEqual(del.body.players, [{ id: "kid00001", name: "Kid" }]); assert.deepEqual(del.body.gone, ["abc12345"]);
+  assert.equal(store.has(`st:${code}:abc12345`), false);
+  const list = await call("GET", `/api/family/${code}`); assert.deepEqual(list.body.gone, ["abc12345"]);
+  assert.equal((await call("PUT", `/api/family/${code}/players/abc12345`, { name: "Test", state: fresh() })).status, 410);
+  const keep = await call("PUT", `/api/family/${code}/players/kid00001`, { name: "Kid", state: fresh() }); assert.deepEqual(keep.body.gone, ["abc12345"]);
 });

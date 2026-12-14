@@ -8,7 +8,7 @@ const CODE = /^[A-HJ-NP-Z2-9]{8}$/, ID = /^[a-z0-9]{6,16}$/;
 const MAX_BODY = 200000, MAX_PLAYERS = 12, KEEP = 60 * 60 * 24 * 400;   // unused families fade after about 13 months
 
 // The iPhone app's page is not served from here, so the store answers any page (the family code is the key, not the page).
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" };
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
 const bad = (status, error) => json({ error }, status);
 export function newCode() { const b = crypto.getRandomValues(new Uint8Array(8)); return Array.from(b, x => ALPHABET[x % ALPHABET.length]).join(""); }
@@ -34,12 +34,21 @@ export async function api(request, env, path) {
   }
   const code = String(parts[2] || "").toUpperCase(); if (!CODE.test(code)) return bad(400, "That family code is not the right shape.");
   const fam = await getJson(kv, famKey(code)); if (!fam) return bad(404, "No family has that code.");
-  if (parts.length === 3 && m === "GET") return json({ code, players: fam.players });
+  const gone = Array.isArray(fam.gone) ? fam.gone : [];
+  if (parts.length === 3 && m === "GET") return json({ code, players: fam.players, gone });
 
   if (parts[3] === "players" && parts.length === 5) {
     const id = parts[4]; if (!ID.test(id)) return bad(400, "That player id is not the right shape.");
     if (m === "GET") { const st = await getJson(kv, stKey(code, id)); return st ? json({ state: st }) : bad(404, "No such player."); }
+    // Removed: gone from the family, its progress deleted, and its id remembered so a phone that still has it drops it too.
+    if (m === "DELETE") {
+      const players = fam.players.filter(p => p.id !== id), g = [...gone.filter(x => x !== id), id].slice(-100);
+      await kv.delete(stKey(code, id));
+      await putJson(kv, famKey(code), { created: fam.created, players, gone: g });
+      return json({ players, gone: g });
+    }
     if (m === "PUT") {
+      if (gone.includes(id)) return bad(410, "That player was removed from the family.");
       const r = await readJson(request); if (r.tooBig) return bad(413, "Too much data."); if (r.invalid || !r.body) return bad(400, "That was not readable.");
       const name = cleanName(r.body.name), incoming = cleanState(r.body.state);
       if (!name) return bad(400, "A player needs a name."); if (!incoming) return bad(400, "That progress was not readable.");
@@ -47,8 +56,8 @@ export async function api(request, env, path) {
       if (at < 0) { if (players.length >= MAX_PLAYERS) return bad(409, "This family already has " + MAX_PLAYERS + " players."); players.push({ id, name }); } else players[at] = { id, name };
       const merged = mergeState(cleanState(await getJson(kv, stKey(code, id))), incoming);
       await putJson(kv, stKey(code, id), merged);
-      await putJson(kv, famKey(code), { created: fam.created, players });
-      return json({ state: merged, players });
+      await putJson(kv, famKey(code), { created: fam.created, players, gone });
+      return json({ state: merged, players, gone });
     }
   }
   return bad(405, "That is not something this address does.");

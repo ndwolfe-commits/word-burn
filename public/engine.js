@@ -49,11 +49,12 @@ const SOUNDALIKE = new Map();
 for (const g of ["than then", "will well", "think thank", "man men", "bad bed", "set sat", "and end", "went want"]) {
   const [a, b] = g.split(" "); SOUNDALIKE.set(a, new Set([...(SOUNDALIKE.get(a) || []), b])); SOUNDALIKE.set(b, new Set([...(SOUNDALIKE.get(b) || []), a]));
 }
-// How a heard text names the word shown: "exact", "own" (this reader's learned way of saying it), "close" (benefit of the doubt), or "".
+// How a heard text names the word shown: "exact", "own" (this reader's learned way of saying it), "alike" (the phone's own sound-alike
+// partner, which a correct read often comes out as: a soft pass), "close" (a near miss like "whale" for "while": said wrong), or "".
 export function hears(S, heard, key) {
   if (matches(heard, key)) return "exact";
   const k = tokens(key).join(""), mine = (S && S.al && S.al[key]) || {};
-  if (SOUNDALIKE.has(k) && tokens(heard).some(t => SOUNDALIKE.get(k).has(t))) return "close";
+  if (SOUNDALIKE.has(k) && tokens(heard).some(t => SOUNDALIKE.get(k).has(t))) return "alike";
   for (const t of tokens(heard)) { if (other(t, k)) continue; if ((mine[t] | 0) >= 2) return "own"; }
   for (const t of tokens(heard)) { if (other(t, k)) continue; if (slack(k.length) && lev(t, k) <= slack(k.length)) return "close"; }
   return "";
@@ -68,7 +69,7 @@ export function judge(S, texts, key) {
   const top = list[0] || "", how = hears(S, top, key);
   if (!how) return { how: list.slice(1).map(t => hears(S, t, key)).find(Boolean) || "", clean: false, lower: true };
   // A token is the word itself if it is heard as the word; a "close" token only counts when close is all the top guess offers.
-  const toks = tokens(top), one = t => { const x = hears(S, t, key); return x === "exact" || x === "own" || (x === "close" && how === "close"); };
+  const toks = tokens(top), one = t => { const x = hears(S, t, key); return x === "exact" || x === "own" || (x === how && (x === "close" || x === "alike")); };
   let clean = true;
   for (let i = 0; i < toks.length; i++) {
     if (FILLER.has(toks[i]) || one(toks[i])) continue;
@@ -143,7 +144,9 @@ export function mood(R) { const a = R.recent || []; if (a.length < 4) return "ev
 export function pick(S, R, today = today0(S), rand = Math.random) {
   const seenNow = k => k in R.last, age = k => (k in R.last ? R.last[k] : -99);
   const side = ALLKEYS.filter(k => S.w[k] && S.w[k].s === 1 && !SPELL.has(k));      // the comeback pile: spelling words come back only as summit cards
-  const ready = side.filter(k => R.i - age(k) >= 3).sort((a, b) => age(a) - age(b));
+  // A word comes back at most twice in one round (three showings): past that it waits for the next round, never a loop of one word.
+  const shown = k => (R.seen && R.seen[k]) | 0;
+  const ready = side.filter(k => R.i - age(k) >= 3 && shown(k) < 3).sort((a, b) => age(a) - age(b));
   const m = mood(R);
   // A word the reader already owns, for a sure success: straight after a miss, and every other card on a bad day.
   // Owned words that are due their check come first, so the easy card also does useful work.
@@ -204,6 +207,7 @@ export function apply(S, R, card, out, rt, today = today0(S), soft = false) {
   (R.recent || (R.recent = [])).push(out === "fast" ? 1 : 0); if (R.recent.length > 8) R.recent.shift();
   R.lift = out === "miss" && card.kind !== "win" && !card.lift;                     // one easy card after a miss, never two in a row
   R.last[card.key] = R.i; R.prev = card.key; R.i++;
+  (R.seen || (R.seen = {}))[card.key] = ((R.seen[card.key]) | 0) + 1;
   if (g.burnedNow) S.burned++;
   return g;
 }

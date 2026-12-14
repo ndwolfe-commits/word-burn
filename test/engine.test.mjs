@@ -152,9 +152,9 @@ test("a near miss by the phone gets the benefit of the doubt, but a different wo
   const S = fresh();
   assert.equal(hears(S, "Said", "said"), "exact");
   assert.equal(hears(S, "Wabbit", "rabbit"), "close"); assert.equal(hears(S, "fwend", "friend"), "close"); assert.equal(hears(S, "Togever", "together"), "close");
-  assert.equal(hears(S, "than", "then"), "close", "the phone cannot tell then/than apart: soft, not a miss"); assert.equal(hears(S, "Then", "than"), "close");
-  assert.equal(hears(S, "Thank", "think"), "close"); assert.equal(hears(S, "men", "man"), "close"); assert.equal(hears(S, "has", "his"), "", "his/has sound different");
-  assert.equal(hears(S, "Well", "will"), "close"); assert.equal(hears(S, "will", "well"), "close"); assert.equal(hears(S, "them", "than"), "", "them sounds different");
+  assert.equal(hears(S, "than", "then"), "alike", "the phone cannot tell then/than apart: soft, not a miss"); assert.equal(hears(S, "Then", "than"), "alike");
+  assert.equal(hears(S, "Thank", "think"), "alike"); assert.equal(hears(S, "men", "man"), "alike"); assert.equal(hears(S, "has", "his"), "", "his/has sound different");
+  assert.equal(hears(S, "Well", "will"), "alike"); assert.equal(hears(S, "will", "well"), "alike"); assert.equal(hears(S, "them", "than"), "", "them sounds different");
   assert.equal(hears(S, "saw", "was"), ""); assert.equal(hears(S, "though", "through"), "");
   assert.equal(hears(S, "tie", "the"), "", "no slack on the very short words"); assert.equal(hears(S, "banana", "said"), "");
 });
@@ -190,7 +190,7 @@ test("judging: only the top guess passes, and only when it is the word alone", (
   assert.equal(judge(S, ["s set"], "set").clean, false, "sounded out: right but slow");
   assert.equal(judge(S, ["any one"], "anyone").clean, true, "a word split in two");
   const low = judge(S, ["sit", "set"], "set"); assert.equal(low.lower, true); assert.ok(low.how, "a lower guess still names it, so it is right but comes back");
-  assert.equal(judge(S, ["sit", "sot"], "set").how, ""); assert.equal(judge(S, ["sat"], "set").how, "close", "a sound-alike is close, which the game counts as slow");
+  assert.equal(judge(S, ["sit", "sot"], "set").how, ""); assert.equal(judge(S, ["sat"], "set").how, "alike", "a sound-alike is a soft pass"); assert.equal(judge(S, ["Then"], "than").clean, true, "then for than, alone: clean, so it can burn on a soft pass");
   assert.equal(judge(S, [], "set").how, "");
 });
 test("play days: a word due in 3 days waits for 3 days of play, however far apart", () => {
@@ -222,4 +222,10 @@ test("spelling words: probes stay in the reading lists; one summit card a good r
   assert.equal(summits, 1, "one summit card when going well");
   const sp = [...SPELL].find(k => S2.w[k]); assert.equal(S2.w[sp].s, 1);
   assert.ok(!pick(S2, newRound(), 1, () => 0.5) || true);
+});
+
+test("a missed word comes back at most twice in one round", () => {
+  const S = fresh(), R = newRound(); const seen = {};
+  for (let i = 0; i < ROUND; i++) { const card = pick(S, R, 300, () => 0.5); if (!card) break; seen[card.key] = (seen[card.key] | 0) + 1; apply(S, R, card, "miss", 0, 300); }
+  assert.ok(Math.max(...Object.values(seen)) <= 3, "no word shown more than three times: " + JSON.stringify(seen));
 });
