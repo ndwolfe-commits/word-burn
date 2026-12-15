@@ -219,5 +219,21 @@ elif action == "submit":
                            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
     call("PATCH", f"/reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}})
     print("Submitted version", VERSION, "with build", b["attributes"]["version"], "to App Review")
+elif action == "avail":
+    # Where the app is on sale: each territory's available flag and Apple's content status (why it may not show yet).
+    a = call("GET", f"/apps/{APP}/appAvailabilityV2", ok_fail=True)
+    if not (a or {}).get("data"): print("No availability set"); sys.exit(1)
+    url = f"/appAvailabilities/{a['data']['id']}/territoryAvailabilities?include=territory&limit=200"
+    rows = []
+    while url:
+        r = call("GET", url, base="https://api.appstoreconnect.apple.com/v2")
+        rows += r["data"]; nxt = (r.get("links") or {}).get("next")
+        url = nxt.replace("https://api.appstoreconnect.apple.com/v2", "") if nxt else None
+    on = [x for x in rows if x["attributes"].get("available")]
+    print("AVAILABLE IN", len(on), "of", len(rows), "territories; availableInNewTerritories:", a["data"]["attributes"].get("availableInNewTerritories"))
+    for x in rows:
+        t = x["relationships"]["territory"]["data"]["id"]
+        if t in ("USA", "GBR", "FRA", "DEU", "CHN", "CAN") or x["attributes"].get("contentStatuses") not in (None, [], ["AVAILABLE"]):
+            print("TERR:", t, x["attributes"].get("available"), x["attributes"].get("contentStatuses"), x["attributes"].get("releaseDate"))
 else:
     print(__doc__); sys.exit(1)
